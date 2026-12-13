@@ -1,0 +1,7 @@
+[build]
+target = "x86_64-pc-windows-gnu"
+target-dir = "D:\\Storage detector\\src-tauri\\target"
+
+[target.x86_64-pc-windows-gnu]
+linker = "D:\\toolchains\\mingw64\\bin\\gcc.exe"
+ar = "D:\\toolchains\\mingw64\\bin\\ar.exe"

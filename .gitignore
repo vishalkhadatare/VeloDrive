@@ -1,0 +1,34 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri Target & Caches
+src-tauri/target/
+target/
+*.pdb
+
+# Local Databases, Logs & Temp Files
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+e2e_*
+playwright-report/
+
+# Unpacked / Draft Scratch Files
+installer/
+release/portable/
+src/aurora-theme.css
+src/lib/scanControl.ts
+src/__tests__/scanControl.test.ts
+src-tauri/src/hasher_ctrl.rs
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

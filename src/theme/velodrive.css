@@ -1,0 +1,191 @@
+/* VeloDrive – Gemini-Inspired 4-Color Glass & Motion Design System */
+
+@property --aurora-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes auroraSpin {
+  0% {
+    --aurora-angle: 0deg;
+  }
+  100% {
+    --aurora-angle: 360deg;
+  }
+}
+
+/* Refined Light Mode (cool slate canvas + pure white glass cards) */
+:root {
+  --bg-main: #f4f6fa;
+  --bg-sidebar: rgba(255, 255, 255, 0.86);
+  --bg-secondary: #eef2f7;
+  --bg-card: #ffffff;
+  --bg-hover: rgba(15, 23, 42, 0.055);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-color: rgba(15, 23, 42, 0.085);
+  --divider-color: rgba(15, 23, 42, 0.07);
+  --btn-primary: #0f172a;
+  --btn-primary-text: #ffffff;
+  --btn-secondary: #eef2f7;
+  --progress-bar: #0f172a;
+  color-scheme: light;
+}
+
+/* Obsidian Dark Mode (deep slate canvas + elevated dark glass cards) */
+.dark {
+  --bg-main: #0a0d14;
+  --bg-sidebar: rgba(15, 20, 31, 0.88);
+  --bg-secondary: rgba(255, 255, 255, 0.045);
+  --bg-card: #121722;
+  --bg-hover: rgba(255, 255, 255, 0.075);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --border-color: rgba(255, 255, 255, 0.09);
+  --divider-color: rgba(255, 255, 255, 0.075);
+  --btn-primary: #ffffff;
+  --btn-primary-text: #0f172a;
+  --btn-secondary: #1e2536;
+  --progress-bar: #ffffff;
+  color-scheme: dark;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Smooth 4-color gradient strokes & indicator dots */
+.aurora-4color {
+  background: conic-gradient(
+    from var(--aurora-angle),
+    #4285f4 0deg,
+    #ea4335 90deg,
+    #fbbc05 180deg,
+    #34a853 270deg,
+    #4285f4 360deg
+  );
+  animation: auroraSpin 9s linear infinite;
+}
+
+.aurora-healthy {
+  background: linear-gradient(135deg, #34a853, #4285f4);
+}
+
+.aurora-warning {
+  background: linear-gradient(135deg, #fbbc05, #ea4335);
+}
+
+/* Glass shells with ultra-thin animated multi-color perimeter borders */
+.aurora-shell-scanning {
+  background: linear-gradient(
+    var(--aurora-angle),
+    rgba(66, 133, 244, 0.36),
+    rgba(234, 67, 53, 0.28),
+    rgba(251, 188, 5, 0.28),
+    rgba(52, 168, 83, 0.36)
+  );
+  animation: auroraSpin 10s ease-in-out infinite;
+  box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.12);
+}
+
+.aurora-shell-healthy {
+  background: linear-gradient(
+    var(--aurora-angle),
+    rgba(52, 168, 83, 0.32),
+    rgba(66, 133, 244, 0.28),
+    rgba(52, 168, 83, 0.32)
+  );
+  animation: auroraSpin 12s ease-in-out infinite;
+  box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.1);
+}
+
+.aurora-shell-warning {
+  background: linear-gradient(
+    var(--aurora-angle),
+    rgba(251, 188, 5, 0.34),
+    rgba(234, 67, 53, 0.28),
+    rgba(66, 133, 244, 0.26)
+  );
+  animation: auroraSpin 11s ease-in-out infinite;
+  box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.12);
+}
+
+.aurora-border-pill {
+  background: linear-gradient(
+    var(--aurora-angle),
+    rgba(66, 133, 244, 0.42),
+    rgba(234, 67, 53, 0.32),
+    rgba(251, 188, 5, 0.32),
+    rgba(52, 168, 83, 0.42)
+  );
+  animation: auroraSpin 10s linear infinite;
+}
+
+/* Soft low-opacity (12%) ambient halos behind the hero progress gauge */
+.vd-halo-scanning {
+  background: radial-gradient(
+    circle,
+    rgba(66, 133, 244, 0.12) 0%,
+    rgba(234, 67, 53, 0.08) 42%,
+    rgba(52, 168, 83, 0.08) 70%,
+    transparent 76%
+  );
+  filter: blur(18px);
+}
+
+.vd-halo-healthy {
+  background: radial-gradient(
+    circle,
+    rgba(52, 168, 83, 0.12) 0%,
+    rgba(66, 133, 244, 0.09) 55%,
+    transparent 76%
+  );
+  filter: blur(18px);
+}
+
+.vd-halo-warning {
+  background: radial-gradient(
+    circle,
+    rgba(251, 188, 5, 0.12) 0%,
+    rgba(234, 67, 53, 0.09) 55%,
+    transparent 76%
+  );
+  filter: blur(18px);
+}
+
+/* Primary executive & cleanup CTAs */
+.vd-exec-btn {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  border: 1px solid rgba(66, 133, 244, 0.38);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.35);
+}
+
+.dark .vd-exec-btn {
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%);
+  border-color: rgba(66, 133, 244, 0.5);
+}
+
+.vd-clean-btn {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #14532d 100%);
+  color: #ffffff !important;
+  border: 1px solid rgba(52, 168, 83, 0.42);
+  box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.32);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.vd-clean-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px -6px rgba(52, 168, 83, 0.35);
+}
+
+.dark .vd-clean-btn {
+  background: linear-gradient(135deg, #1d4ed8 0%, #059669 100%);
+  border-color: rgba(52, 168, 83, 0.5);
+}
