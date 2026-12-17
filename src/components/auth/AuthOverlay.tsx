@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
-  Cpu,
-  Database,
   Eye,
   EyeOff,
-  HardDrive,
   Lock,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
-  Sparkles,
   User,
   UserCheck,
   X,
@@ -152,89 +148,85 @@ export function AuthOverlay() {
       </div>
 
       {/* Outer hairline iridescent frame + inner glass card */}
-      <div className="relative w-full max-w-4xl rounded-3xl p-[1px] aurora-shell-scanning vd-page-enter my-auto">
-        <div className="overflow-hidden rounded-[23px] bg-bg-card vd-card-glass grid grid-cols-1 md:grid-cols-[276px_1fr]">
-          {/* Left Identity & Feature Showcase Column */}
-          <aside className="relative hidden md:flex flex-col justify-between border-r border-border bg-bg-secondary/65 p-7">
-            <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                <VeloDriveLogo size="md" />
-                <div>
-                  <div className="text-[15px] font-semibold tracking-tight text-text-primary">
-                    VeloDrive
-                  </div>
-                  <div className="text-[11px] text-text-muted">
-                    Intelligent Disk Engine
-                  </div>
+      <div className="relative w-full max-w-4xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-3xl p-[1px] aurora-shell-scanning vd-page-enter my-auto">
+        <div className="overflow-hidden rounded-[23px] bg-bg-card vd-card-glass grid grid-cols-1 md:grid-cols-[260px_1fr]">
+          {/* Left Minimalist Brand & Precision Ring Column */}
+          <aside className="relative hidden md:flex flex-col items-center justify-between border-r border-border bg-bg-secondary/55 px-6 py-7 text-center">
+            <div className="flex w-full items-center gap-2.5 text-left">
+              <VeloDriveLogo size="sm" />
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold tracking-tight text-text-primary">
+                  VeloDrive
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg-card/85 px-2.5 py-1 text-[10px] font-medium text-text-secondary">
-                  <Sparkles className="h-3 w-3 text-[#4285F4]" />
-                  <span>Personal Storage Cloud</span>
-                </div>
-                <h3 className="text-base font-semibold leading-snug tracking-tight text-text-primary">
-                  Precision disk diagnostics, protected by your profile.
-                </h3>
-                <p className="text-xs leading-relaxed text-text-secondary">
-                  Sign in once to inspect multi-drive usage, find safe duplicates, and track recovery history.
-                </p>
-              </div>
-
-              <div className="space-y-3 pt-1">
-                <div className="flex items-start gap-2.5">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-card text-text-primary">
-                    <HardDrive className="h-3.5 w-3.5 stroke-[1.75]" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-text-primary">
-                      Dual-Drive Scanner
-                    </div>
-                    <div className="text-[11px] text-text-muted">
-                      C:\ and D:\ real-time indexing
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-card text-text-primary">
-                    <Cpu className="h-3.5 w-3.5 stroke-[1.75]" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-text-primary">
-                      Driver-Safe Shield
-                    </div>
-                    <div className="text-[11px] text-text-muted">
-                      Windows &amp; OS folders protected
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-card text-text-primary">
-                    <Database className="h-3.5 w-3.5 stroke-[1.75]" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-text-primary">
-                      MongoDB Atlas Sync
-                    </div>
-                    <div className="text-[11px] text-text-muted">
-                      Profile &amp; cleanup audit saved
-                    </div>
-                  </div>
+                <div className="text-[10px] tracking-wide text-text-muted">
+                  Intelligent Disk Engine
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-bg-card/75 px-3.5 py-2.5 text-[11px] text-text-secondary">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full aurora-4color" />
-                <span className="font-medium text-text-primary">Local-First Privacy</span>
+            <div className="flex flex-col items-center space-y-4 my-auto py-4">
+              <div className="relative flex items-center justify-center">
+                <div className="vd-halo-scanning pointer-events-none absolute -inset-5 rounded-full" />
+                <div className="relative flex h-24 w-24 items-center justify-center rounded-full border border-border bg-bg-card/90 shadow-sm">
+                  <svg
+                    width="84"
+                    height="84"
+                    viewBox="0 0 84 84"
+                    className="-rotate-90"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient
+                        id="auth-ring-grad"
+                        x1="0%"
+                        y1="0%"
+                        x2="100%"
+                        y2="100%"
+                      >
+                        <stop offset="0%" stopColor="#4285F4" />
+                        <stop offset="35%" stopColor="#EA4335" />
+                        <stop offset="68%" stopColor="#FBBC05" />
+                        <stop offset="100%" stopColor="#34A853" />
+                      </linearGradient>
+                    </defs>
+                    <circle
+                      cx="42"
+                      cy="42"
+                      r="36"
+                      fill="none"
+                      stroke="currentColor"
+                      className="text-border"
+                      strokeWidth="4"
+                    />
+                    <circle
+                      cx="42"
+                      cy="42"
+                      r="36"
+                      fill="none"
+                      stroke="url(#auth-ring-grad)"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeDasharray="226.19"
+                      strokeDashoffset="42"
+                    />
+                  </svg>
+                  <ShieldCheck className="absolute h-6 w-6 text-text-primary stroke-[1.75]" />
+                </div>
               </div>
-              <p className="mt-1 text-[10px] leading-relaxed text-text-muted">
-                Personal file contents remain strictly on your device.
-              </p>
+
+              <div className="space-y-1.5 max-w-[200px]">
+                <h3 className="text-[15px] font-semibold tracking-tight text-text-primary">
+                  Smart Storage, Protected
+                </h3>
+                <p className="text-[11px] leading-relaxed text-text-secondary">
+                  Inspect drives, remove safe duplicates, and keep your account synced.
+                </p>
+              </div>
+            </div>
+
+            <div className="w-full border-t border-border-divider pt-3.5 flex items-center justify-center gap-2 text-[11px] text-text-muted">
+              <span className="h-1.5 w-1.5 rounded-full aurora-4color" />
+              <span>Local-First · Atlas Synced</span>
             </div>
           </aside>
 
