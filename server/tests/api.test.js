@@ -300,4 +300,27 @@ describe("VeloDrive MERN Backend API & Filesystem Engine", () => {
 
     await request(app).delete(`/api/scans/${startRes.body.scanId}`).expect(200);
   });
+
+  it("validates and resolves exact or parent folder paths on /api/files/reveal", async () => {
+    const revFile = path.join(sandboxDir, "reveal_me.txt");
+    fs.writeFileSync(revFile, "hello");
+
+    const okRes = await request(app)
+      .post("/api/files/reveal")
+      .send({ path: revFile })
+      .expect(200);
+    expect(okRes.body.ok).toBe(true);
+    expect(okRes.body.openedPath.toLowerCase()).toBe(path.resolve(revFile).toLowerCase());
+
+    const fallbackRes = await request(app)
+      .post("/api/files/reveal")
+      .send({ path: path.join(sandboxDir, "deleted_file.txt") })
+      .expect(200);
+    expect(fallbackRes.body.openedPath.toLowerCase()).toBe(path.resolve(sandboxDir).toLowerCase());
+
+    await request(app)
+      .post("/api/files/reveal")
+      .send({ path: `${sandboxDir}\\..\\bad.txt` })
+      .expect(400);
+  });
 });

@@ -163,6 +163,66 @@ export async function previewFileHandler(req, res) {
   });
 }
 
+function buildWinExplorerScript(resolvedPath, isDir) {
+  const safePath = resolvedPath.replace(/'/g, "''");
+  const folderPath = isDir ? resolvedPath : path.win32.dirname(resolvedPath);
+  const safeFolder = folderPath.replace(/'/g, "''");
+  return `
+$target = '${safePath}'
+$folder = '${safeFolder}'
+$isDir = ${isDir ? "$true" : "$false"}
+if ($isDir) {
+  Start-Process explorer.exe -ArgumentList ('"' + $target + '"')
+} else {
+  Start-Process explorer.exe -ArgumentList ('/select,"' + $target + '"')
+}
+try {
+  Add-Type -TypeDefinition '
+using System;
+using System.Runtime.InteropServices;
+public static class VeloWinFocus {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  public static void BringToFront(IntPtr hwnd) {
+    if (hwnd == IntPtr.Zero) return;
+    ShowWindowAsync(hwnd, 9);
+    IntPtr fg = GetForegroundWindow();
+    uint pid;
+    uint fgThread = GetWindowThreadProcessId(fg, out pid);
+    uint curThread = GetCurrentThreadId();
+    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(fgThread, curThread, true);
+    SetForegroundWindow(hwnd);
+    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(fgThread, curThread, false);
+  }
+}
+' -ErrorAction SilentlyContinue
+  $shell = New-Object -ComObject Shell.Application
+  $want = $folder.TrimEnd('\\').ToLowerInvariant()
+  for ($i = 0; $i -lt 5; $i++) {
+    Start-Sleep -Milliseconds 180
+    $found = $false
+    foreach ($w in $shell.Windows()) {
+      try {
+        $rawUrl = [string]$w.LocationURL
+        if (-not $rawUrl) { continue }
+        $loc = ([uri]$rawUrl).LocalPath.TrimEnd('\\').ToLowerInvariant()
+        if ($loc -eq $want) {
+          [VeloWinFocus]::BringToFront([IntPtr]$w.HWND)
+          $found = $true
+          break
+        }
+      } catch {}
+    }
+    if ($found) { break }
+  }
+} catch {}
+`;
+}
+
 export function revealInExplorerHandler(req, res) {
   const filePath = req.body?.path ? String(req.body.path) : "";
   if (!filePath || !path.isAbsolute(filePath) || filePath.includes("..")) {
@@ -178,21 +238,15 @@ export function revealInExplorerHandler(req, res) {
     }
   }
 
-  if (process.platform === "win32") {
+  if (process.platform === "win32" && process.env.NODE_ENV !== "test") {
     const isDir = fs.lstatSync(resolved).isDirectory();
-    if (isDir) {
-      spawn("explorer.exe", [`"${resolved}"`], {
-        detached: true,
-        stdio: "ignore",
-        windowsVerbatimArguments: true,
-      }).unref();
-    } else {
-      spawn("explorer.exe", [`/select,"${resolved}"`], {
-        detached: true,
-        stdio: "ignore",
-        windowsVerbatimArguments: true,
-      }).unref();
-    }
+    const psScript = buildWinExplorerScript(resolved, isDir);
+    const encoded = Buffer.from(psScript, "utf16le").toString("base64");
+    spawn(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded],
+      { detached: true, stdio: "ignore" }
+    ).unref();
   }
   res.json({ ok: true, openedPath: resolved });
 }

@@ -313,11 +313,6 @@ export function App() {
                   Scan error: {scanError}
                 </div>
               )}
-              {folderNotice && (
-                <div className="rounded-xl border border-[#4285F4]/35 bg-bg-card px-4 py-2.5 text-xs text-text-primary shadow-sm">
-                  {folderNotice}
-                </div>
-              )}
               <DeletionResultBanner />
               <Suspense
                 fallback={
@@ -344,6 +339,11 @@ export function App() {
       </Suspense>
       <FolderPickerModal />
       <AuthOverlay />
+      {folderNotice && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-md rounded-2xl border border-[#4285F4]/40 bg-bg-card px-4 py-2.5 text-xs text-text-primary shadow-lg vd-card-glass">
+          {folderNotice}
+        </div>
+      )}
     </TooltipProvider>
   );
 }
