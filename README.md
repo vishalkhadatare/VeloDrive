@@ -38,93 +38,18 @@ Personal laptops and developer workstations accumulate gigabytes of hidden dupli
 
 How **VeloDrive** improves on well-known legacy disk analyzers and cleaners (**WinDirStat**, **WizTree**, **CCleaner**, **Duplicate Cleaner**, and **Windows Storage Sense**):
 
-<table>
-  <thead>
-    <tr>
-      <th>Capability / Improvement</th>
-      <th><img src="https://img.shields.io/badge/VeloDrive-Ours-4285F4?style=flat-square" alt="VeloDrive" /></th>
-      <th><img src="https://img.shields.io/badge/WinDirStat-Legacy-64748B?style=flat-square" alt="WinDirStat" /></th>
-      <th><img src="https://img.shields.io/badge/WizTree-Proprietary-475569?style=flat-square" alt="WizTree" /></th>
-      <th><img src="https://img.shields.io/badge/CCleaner-Bloatware-EA4335?style=flat-square" alt="CCleaner" /></th>
-      <th><img src="https://img.shields.io/badge/Duplicate_Cleaner-Paid_Pro-FBBC05?style=flat-square" alt="Duplicate Cleaner" /></th>
-      <th><img src="https://img.shields.io/badge/Windows_Storage_Sense-Basic-334155?style=flat-square" alt="Windows Storage Sense" /></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>Live Dynamic Multi-Drive Detection (1, 2, or N Drives + Exact Space)</strong></td>
-      <td><img src="https://img.shields.io/badge/Pre--Scan_Live_Verify-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Manual_Pick-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Dropdown_Only-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/No_Drive_Preview-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Manual_Folders-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/C%3A_Focused-EA4335?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>Scan Architecture &amp; Live Pause / Resume / Cancel Telemetry</strong></td>
-      <td><img src="https://img.shields.io/badge/Worker_Pool_%2B_SSE-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Slow_Single_Pass-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/MFT_Admin_Only-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/No_Folder_Index-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/UI_Can_Stall-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Background_Opaque-EA4335?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>3-Stage Adaptive SHA-256 Duplicate Sieve + Hash Cache</strong></td>
-      <td><img src="https://img.shields.io/badge/MongoDB_Cached_Sieve-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Basic_Slow_Hash-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Pro_Paywall-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>Strict OS &amp; Hardware Driver Protection (<code>.sys</code>, <code>.inf</code>, <code>.dll</code>, <code>DriverStore</code>)</strong></td>
-      <td><img src="https://img.shields.io/badge/Always_Excluded-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Manual_Caution-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Raw_Delete_Risk-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Registry_Risk-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Basic_Folder_Skip-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/OS_Managed-34A853?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>Dedicated <code>/snapshot</code> Route with Interactive Graphs &amp; Delete Report</strong></td>
-      <td><img src="https://img.shields.io/badge/Recharts_%2B_Audit-4285F4?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/No_History_Graphs-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/CSV_Export_Only-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Summary_Only-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Flat_Table_Only-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/No_Graphs-EA4335?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>One-Click Exact Laptop Folder Reveal (<code>explorer.exe /select</code>)</strong></td>
-      <td><img src="https://img.shields.io/badge/Direct_Highlight-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Supported-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Supported-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Limited-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Supported-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/No_File_List-EA4335?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>Full-Stack MERN Auth, User Profile &amp; Cloud/Local MongoDB History</strong></td>
-      <td><img src="https://img.shields.io/badge/Sign_In_%2B_Profile-4285F4?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Upsell_Nagware-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/No_Audit_DB-EA4335?style=flat-square" /></td>
-    </tr>
-    <tr>
-      <td><strong>Ad-Free Open Architecture &amp; Recycle Bin First Safety</strong></td>
-      <td><img src="https://img.shields.io/badge/100%25_Free_%26_Clean-34A853?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Free_Dated_UI-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Commercial_License-FBBC05?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Ads_%26_Bundlers-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Paid_Pro_Only-EA4335?style=flat-square" /></td>
-      <td><img src="https://img.shields.io/badge/Minimal_Control-FBBC05?style=flat-square" /></td>
-    </tr>
-  </tbody>
-</table>
+> **Color Key:** 🔵 **VeloDrive Advantage** · 🟢 **Supported / Safe** · 🟡 **Partial / Paid Pro** · 🔴 **Missing / Risky / Bloat**
+
+| Capability / Improvement | 🔵 **VeloDrive (Ours)** | WinDirStat | WizTree | CCleaner | Duplicate Cleaner | Storage Sense |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Live Multi-Drive Detection (`1`, `2`, or `N` Drives + Exact Space)** | 🟢 Pre-Scan Live Check | 🟡 Manual Pick | 🟡 Dropdown Only | 🔴 No Drive Preview | 🟡 Manual Folders | 🔴 `C:` Only |
+| **Worker-Thread Scan + Live Pause / Resume / Cancel Telemetry** | 🟢 Zero-Freeze SSE | 🔴 Slow Single-Pass | 🟡 MFT Admin Only | 🔴 No Folder Index | 🟡 UI Can Stall | 🔴 Opaque |
+| **3-Stage Adaptive SHA-256 Duplicate Sieve + Hash Cache** | 🔵 MongoDB Cached | 🔴 None | 🔴 None | 🟡 Basic Slow Hash | 🟡 Paid Pro Only | 🔴 None |
+| **Strict OS & Hardware Driver Protection (`.sys`, `.inf`, `DriverStore`)** | 🟢 Always Protected | 🔴 Manual Caution | 🔴 Raw Delete Risk | 🔴 Registry Risk | 🟡 Basic Skip | 🟢 OS Managed |
+| **Dedicated `/snapshot` Route with Graphs & Delete Report** | 🔵 Recharts + Actions | 🔴 No History | 🟡 CSV Export | 🔴 Summary Only | 🔴 Flat Table | 🔴 No Graphs |
+| **One-Click Exact Laptop Folder Reveal (`explorer.exe /select`)** | 🟢 Foreground Select | 🟢 Supported | 🟢 Supported | 🟡 Limited | 🟢 Supported | 🔴 No File List |
+| **Full-Stack MERN Auth, Profile & Cloud/Local MongoDB History** | 🔵 Sign In + Profile | 🔴 None | 🔴 None | 🔴 Nagware Upsells | 🔴 None | 🔴 No Audit DB |
+| **Ad-Free Open UI & Windows Recycle Bin First Safety** | 🟢 100% Free & Safe | 🟡 Dated UI | 🟡 Commercial Paid | 🔴 Ads & Bundlers | 🔴 Paid Pro Only | 🟡 Basic Control |
 
 ### Key Improvements Over Previous Tools
 - **Pre-Scan Dynamic Drive Discovery (`1` to `N` Drives):** Unlike legacy tools that assume fixed drive letters or give no pre-scan storage breakdown, VeloDrive inspects every attached local drive (`A:\`–`Z:\`), displays exact total, used, and free capacity, and waits for explicit user authorization before scanning.
