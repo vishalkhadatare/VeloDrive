@@ -13,64 +13,21 @@ import {
   normalizeExclusions,
 } from "./safety.js";
 
-const QUICK_SKIP_NAMES = new Set([
-  "windows",
-  "windows.old",
-  "winsxs",
-  "program files",
-  "program files (x86)",
-  "programdata",
-  "windowsapps",
-  "wpsystem",
-  "wudownloadcache",
-  "deliveryoptimization",
-  "driverstore",
+const KERNEL_TRAP_DIRS = new Set([
   "$recycle.bin",
   "system volume information",
   "$sysreset",
   "$winreagent",
-  "config.msi",
-  "recovery",
-  "storagex",
-  "storagexdata",
-  "node_modules",
-  ".git",
-  ".svn",
-  ".hg",
-  "__pycache__",
-  ".venv",
-  "venv",
-  ".cargo",
-  ".rustup",
-  ".gradle",
-  ".nuget",
-  ".pnpm-store",
-  "pnpm-store",
-  ".npm-cache",
-  "npm-cache",
-  "bower_components",
-  "toolchains",
-  ".vscode",
-  ".vscode-server",
-  "crashdumps",
-  "code cache",
-  "gpucache",
-  "cacheddata",
-  "target-storagex",
 ]);
 
+/**
+ * Checks whether a directory is a protected OS kernel trap / recycle junction.
+ * All user, developer, application, and system folders are scanned so every file is counted;
+ * deletion and duplicate safety still enforce OS & driver protection via isProtectedPath().
+ */
 export function isQuickSkipDir(dirPath) {
   const name = path.basename(dirPath).toLowerCase();
-  if (QUICK_SKIP_NAMES.has(name)) return true;
-  const norm = dirPath.replace(/\//g, "\\").toLowerCase();
-  return (
-    norm.includes("\\appdata\\local") ||
-    norm.includes("\\appdata\\locallow") ||
-    norm.includes("\\appdata\\roaming\\code") ||
-    norm.includes("\\appdata\\roaming\\discord") ||
-    norm.includes("\\appdata\\roaming\\microsoft") ||
-    norm.endsWith("\\pub\\cache")
-  );
+  return KERNEL_TRAP_DIRS.has(name);
 }
 
 export class ScanControl {
@@ -181,9 +138,9 @@ export function quickToCustom(cfg) {
     minFileSizeBytes: 0,
     largeFileThresholdBytes: cfg.largeFileThresholdBytes || 100 * 1024 * 1024,
     oldFileDaysThreshold: 90,
-    minDuplicateSizeBytes: Math.max(cfg.minDuplicateSizeBytes || 0, 32768),
+    minDuplicateSizeBytes: cfg.minDuplicateSizeBytes || 1024,
     exclusions: cfg.exclusions || [],
-    maxConcurrency: Math.max(cfg.maxConcurrency || 8, 8),
+    maxConcurrency: Math.max(cfg.maxConcurrency || 12, 8),
     computeDuplicates: true,
   };
 }
@@ -204,7 +161,7 @@ export async function runScan({
   const startedAt = Math.floor(Date.now() / 1000);
   const startMs = Date.now();
   const isQuick = mode === "quick";
-  const workerCount = Math.max(1, Math.min(16, isQuick ? Math.max(config.maxConcurrency || 8, 8) : config.maxConcurrency || 8));
+  const workerCount = Math.max(1, Math.min(16, isQuick ? Math.max(config.maxConcurrency || 12, 8) : config.maxConcurrency || 12));
   const normExclusions = normalizeExclusions(config.exclusions || []);
   const allowedCats = new Set(config.categories || []);
   const filterByCat = allowedCats.size > 0 && allowedCats.size < 8;
@@ -336,13 +293,13 @@ export async function runScan({
 
       const fullPath = path.join(dirPath, entry.name);
       if (entry.isDirectory()) {
-        if (!isExcludedNormalized(fullPath, normExclusions) && !(isQuick && isQuickSkipDir(fullPath))) {
+        if (!isExcludedNormalized(fullPath, normExclusions) && !isQuickSkipDir(fullPath)) {
           subdirs.push(fullPath);
           subCount++;
         } else {
           skippedFiles++;
         }
-      } else if (entry.isFile()) {
+      } else {
         const dotIdx = entry.name.lastIndexOf(".");
         const ext = dotIdx > 0 ? entry.name.slice(dotIdx + 1).toLowerCase() : "";
         const category = classifyCategory(ext, fullPath.toLowerCase());
@@ -354,15 +311,15 @@ export async function runScan({
       }
     }
 
-    // Batch file lstat calls concurrently in chunks of 32 instead of sequential awaits
-    for (let i = 0; i < fileCandidates.length; i += 32) {
+    // Batch file lstat calls concurrently in chunks of 64 to inspect every accessible regular file fast
+    for (let i = 0; i < fileCandidates.length; i += 64) {
       while (control.paused && !control.cancelled) {
         maybeEmitProgress();
         await sleep(75);
       }
       if (control.cancelled) break;
 
-      const chunk = fileCandidates.slice(i, i + 32);
+      const chunk = fileCandidates.slice(i, i + 64);
       const stats = await Promise.all(
         chunk.map((item) =>
           fs.promises
@@ -387,7 +344,7 @@ export async function runScan({
         }
 
         const st = res.st;
-        if (st.isSymbolicLink()) {
+        if (st.isSymbolicLink() || !st.isFile()) {
           skippedFiles++;
           continue;
         }

@@ -261,4 +261,43 @@ describe("VeloDrive MERN Backend API & Filesystem Engine", () => {
     expect(updateRes.body.user.location).toBe("Mumbai");
     expect(updateRes.body.user.bio).toBe("Updated bio");
   });
+
+  it("quick scan traverses every accessible subfolder including node_modules and .gradle", async () => {
+    const quickRoot = path.join(sandboxDir, "quick_full");
+    const nmDir = path.join(quickRoot, "node_modules", "pkg");
+    const gradleDir = path.join(quickRoot, ".gradle");
+    fs.mkdirSync(nmDir, { recursive: true });
+    fs.mkdirSync(gradleDir, { recursive: true });
+    fs.writeFileSync(path.join(quickRoot, "root.txt"), "abc");
+    fs.writeFileSync(path.join(nmDir, "index.js"), "console.log(1);");
+    fs.writeFileSync(path.join(gradleDir, "build.bin"), "binary");
+
+    const startRes = await request(app)
+      .post("/api/scans/quick")
+      .send({
+        config: {
+          targets: [quickRoot],
+          exclusions: [],
+          maxConcurrency: 4,
+          largeFileThresholdBytes: 1024 * 1024,
+          minDuplicateSizeBytes: 1024,
+        },
+      })
+      .expect(202);
+
+    let payload = null;
+    for (let i = 0; i < 40; i++) {
+      const res = await request(app).get(`/api/scans/${startRes.body.scanId}`);
+      if (res.status === 200 && res.body?.summary?.status === "completed") {
+        payload = res.body;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(payload).toBeTruthy();
+    expect(payload.summary.filesScanned).toBe(3);
+    expect(payload.summary.skippedFilesCount).toBe(0);
+
+    await request(app).delete(`/api/scans/${startRes.body.scanId}`).expect(200);
+  });
 });

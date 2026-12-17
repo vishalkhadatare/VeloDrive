@@ -2,16 +2,19 @@ import mongoose from "mongoose";
 
 const DEFAULT_EXCLUDED = process.platform === "win32"
   ? [
-      "C:\\Windows",
-      "C:\\Program Files",
-      "C:\\Program Files (x86)",
-      "C:\\ProgramData\\Microsoft",
       "C:\\$Recycle.Bin",
       "C:\\System Volume Information",
       "D:\\$Recycle.Bin",
       "D:\\System Volume Information",
     ]
-  : ["/proc", "/sys", "/dev", "/System", "/Library"];
+  : ["/proc", "/sys", "/dev"];
+
+const LEGACY_SKIP_DEFAULTS = new Set([
+  "C:\\Windows",
+  "C:\\Program Files",
+  "C:\\Program Files (x86)",
+  "C:\\ProgramData\\Microsoft",
+]);
 
 const SettingSchema = new mongoose.Schema(
   {
@@ -35,6 +38,16 @@ SettingSchema.statics.getOrCreateDefaults = async function getOrCreateDefaults()
   let doc = await this.findOne({ key: "default" }).lean();
   if (!doc) {
     doc = (await this.create({ key: "default" })).toObject();
+  } else if (
+    Array.isArray(doc.excludedFolders) &&
+    doc.excludedFolders.some((p) => LEGACY_SKIP_DEFAULTS.has(p))
+  ) {
+    const cleaned = doc.excludedFolders.filter((p) => !LEGACY_SKIP_DEFAULTS.has(p));
+    doc = await this.findOneAndUpdate(
+      { key: "default" },
+      { $set: { excludedFolders: cleaned } },
+      { new: true }
+    ).lean();
   }
   return {
     theme: doc.theme,
