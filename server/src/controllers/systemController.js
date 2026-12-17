@@ -166,10 +166,11 @@ export async function previewFileHandler(req, res) {
 function buildWinExplorerScript(resolvedPath, isDir) {
   const safePath = resolvedPath.replace(/'/g, "''");
   const folderPath = isDir ? resolvedPath : path.win32.dirname(resolvedPath);
-  const safeFolder = folderPath.replace(/'/g, "''");
+  const rawLeaf = path.win32.basename(folderPath) || folderPath.replace(/\\$/, "");
+  const safeLeaf = rawLeaf.replace(/'/g, "''");
   return `
 $target = '${safePath}'
-$folder = '${safeFolder}'
+$wantLeaf = '${safeLeaf}'
 $isDir = ${isDir ? "$true" : "$false"}
 if ($isDir) {
   Start-Process explorer.exe -ArgumentList ('"' + $target + '"')
@@ -179,45 +180,62 @@ if ($isDir) {
 try {
   Add-Type -TypeDefinition '
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public static class VeloWinFocus {
+  public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
-  public static void BringToFront(IntPtr hwnd) {
-    if (hwnd == IntPtr.Zero) return;
-    ShowWindowAsync(hwnd, 9);
-    IntPtr fg = GetForegroundWindow();
-    uint pid;
-    uint fgThread = GetWindowThreadProcessId(fg, out pid);
-    uint curThread = GetCurrentThreadId();
-    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(fgThread, curThread, true);
-    SetForegroundWindow(hwnd);
-    if (fgThread != 0 && fgThread != curThread) AttachThreadInput(fgThread, curThread, false);
+  [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
+
+  public static bool RaiseExplorer(string wantLeaf) {
+    bool matched = false;
+    EnumWindows((hwnd, lp) => {
+      if (!IsWindowVisible(hwnd)) return true;
+      var cls = new StringBuilder(128);
+      GetClassName(hwnd, cls, 128);
+      if (cls.ToString() != "CabinetWClass") return true;
+      var ttl = new StringBuilder(512);
+      GetWindowText(hwnd, ttl, 512);
+      if (ttl.ToString().IndexOf(wantLeaf, StringComparison.OrdinalIgnoreCase) < 0) return true;
+
+      AllowSetForegroundWindow(-1);
+      IntPtr fg = GetForegroundWindow();
+      uint pid;
+      uint fgThread = GetWindowThreadProcessId(fg, out pid);
+      uint curThread = GetCurrentThreadId();
+      uint tgtThread = GetWindowThreadProcessId(hwnd, out pid);
+      if (fgThread != 0 && fgThread != curThread) AttachThreadInput(fgThread, curThread, true);
+      if (tgtThread != 0 && tgtThread != curThread) AttachThreadInput(tgtThread, curThread, true);
+      ShowWindowAsync(hwnd, 9);
+      SetWindowPos(hwnd, (IntPtr)(-1), 0, 0, 0, 0, 0x0001 | 0x0002);
+      SetWindowPos(hwnd, (IntPtr)(-2), 0, 0, 0, 0, 0x0001 | 0x0002);
+      BringWindowToTop(hwnd);
+      SetForegroundWindow(hwnd);
+      SwitchToThisWindow(hwnd, true);
+      if (fgThread != 0 && fgThread != curThread) AttachThreadInput(fgThread, curThread, false);
+      if (tgtThread != 0 && tgtThread != curThread) AttachThreadInput(tgtThread, curThread, false);
+      matched = true;
+      return false;
+    }, IntPtr.Zero);
+    return matched;
   }
 }
 ' -ErrorAction SilentlyContinue
-  $shell = New-Object -ComObject Shell.Application
-  $want = $folder.TrimEnd('\\').ToLowerInvariant()
-  for ($i = 0; $i -lt 5; $i++) {
+  for ($i = 0; $i -lt 12; $i++) {
     Start-Sleep -Milliseconds 180
-    $found = $false
-    foreach ($w in $shell.Windows()) {
-      try {
-        $rawUrl = [string]$w.LocationURL
-        if (-not $rawUrl) { continue }
-        $loc = ([uri]$rawUrl).LocalPath.TrimEnd('\\').ToLowerInvariant()
-        if ($loc -eq $want) {
-          [VeloWinFocus]::BringToFront([IntPtr]$w.HWND)
-          $found = $true
-          break
-        }
-      } catch {}
-    }
-    if ($found) { break }
+    if ([VeloWinFocus]::RaiseExplorer($wantLeaf)) { break }
   }
 } catch {}
 `;

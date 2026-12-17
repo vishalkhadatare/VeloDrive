@@ -297,17 +297,7 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   },
   openFolderOnLaptop: async (filePath) => {
     try {
-      const res = await api.revealInExplorer(filePath);
-      set({
-        folderNotice: `Opened location: ${res.openedPath || filePath}`,
-      });
-      setTimeout(() => {
-        set((s) =>
-          s.folderNotice?.includes(res.openedPath || filePath)
-            ? { folderNotice: null }
-            : s
-        );
-      }, 4000);
+      await api.revealInExplorer(filePath);
     } catch (err) {
       set({
         folderNotice:
