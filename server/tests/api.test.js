@@ -10,6 +10,7 @@ import { HashCache } from "../src/models/HashCache.js";
 import { Scan } from "../src/models/Scan.js";
 import { ScanFile } from "../src/models/ScanFile.js";
 import { Setting } from "../src/models/Setting.js";
+import { User } from "../src/models/User.js";
 import { isProtectedPath, validateDeletablePath } from "../src/engine/safety.js";
 
 const TEST_DB_URI = "mongodb://127.0.0.1:27017/velodrive_test";
@@ -29,6 +30,7 @@ describe("VeloDrive MERN Backend API & Filesystem Engine", () => {
       HashCache.deleteMany({}),
       CleanupHistory.deleteMany({}),
       Setting.deleteMany({}),
+      User.deleteMany({}),
     ]);
     app = createApp();
     sandboxDir = TMP_BASE
@@ -205,5 +207,58 @@ describe("VeloDrive MERN Backend API & Filesystem Engine", () => {
 
     await request(app).delete(`/api/scans/${scanId}`).expect(200);
     await request(app).get(`/api/scans/${scanId}`).expect(404);
+  });
+
+  it("registers, signs in, authenticates bootstrap, and updates full profile details", async () => {
+    const signupRes = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        fullName: "Vishal Tester",
+        username: "vishal_test",
+        email: "vishal.test@example.com",
+        phone: "+91 99999 00001",
+        accountRole: "Developer",
+        location: "Pune",
+        bio: "Workstation D: NVMe",
+        password: "secret123",
+      })
+      .expect(201);
+
+    expect(signupRes.body.token).toBeTruthy();
+    expect(signupRes.body.user.fullName).toBe("Vishal Tester");
+    expect(signupRes.body.user.username).toBe("vishal_test");
+    expect(signupRes.body.user.accountRole).toBe("Developer");
+    expect(signupRes.body.user.location).toBe("Pune");
+
+    // Duplicate email rejected cleanly
+    await request(app)
+      .post("/api/auth/signup")
+      .send({
+        fullName: "Other User",
+        username: "other_user",
+        email: "vishal.test@example.com",
+        password: "secret123",
+      })
+      .expect(409);
+
+    const signinRes = await request(app)
+      .post("/api/auth/signin")
+      .send({ identifier: "vishal_test", password: "secret123" })
+      .expect(200);
+    expect(signinRes.body.token).toBeTruthy();
+
+    const bootRes = await request(app)
+      .get("/api/bootstrap")
+      .set("Authorization", `Bearer ${signinRes.body.token}`)
+      .expect(200);
+    expect(bootRes.body.user.email).toBe("vishal.test@example.com");
+
+    const updateRes = await request(app)
+      .put("/api/auth/profile")
+      .set("Authorization", `Bearer ${signinRes.body.token}`)
+      .send({ location: "Mumbai", bio: "Updated bio" })
+      .expect(200);
+    expect(updateRes.body.user.location).toBe("Mumbai");
+    expect(updateRes.body.user.bio).toBe("Updated bio");
   });
 });

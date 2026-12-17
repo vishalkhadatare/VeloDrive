@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { Worker } from "node:worker_threads";
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
+import { getConnectedUri } from "../config/db.js";
 import { getScanPayloadById, quickToCustom } from "../engine/scanner.js";
 import { DuplicateGroup } from "../models/DuplicateGroup.js";
 import { Scan } from "../models/Scan.js";
@@ -16,10 +17,10 @@ const activeScans = new Map();
 const WORKER_URL = new URL("../engine/scanWorker.js", import.meta.url);
 
 function getActiveMongoUri() {
+  const recorded = getConnectedUri();
+  if (recorded) return recorded;
   if (mongoose.connection.readyState === 1 && mongoose.connection.name) {
-    const host = mongoose.connection.host || "127.0.0.1";
-    const port = mongoose.connection.port || 27017;
-    return `mongodb://${host}:${port}/${mongoose.connection.name}`;
+    return process.env.MONGODB_URI || `mongodb://127.0.0.1:27017/${mongoose.connection.name}`;
   }
   return process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/velodrive";
 }

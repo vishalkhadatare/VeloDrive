@@ -8,7 +8,52 @@ export type NavPage =
   | "storage-analyzer"
   | "cleanup-center"
   | "scan-history"
-  | "settings";
+  | "settings"
+  | "profile";
+
+export type AccountRole = "Personal" | "Developer" | "Administrator" | "Power User";
+
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  username: string;
+  email: string;
+  phone: string;
+  accountRole: AccountRole;
+  location: string;
+  bio: string;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+export interface SignUpPayload {
+  fullName: string;
+  username: string;
+  email: string;
+  phone?: string;
+  accountRole?: AccountRole;
+  location?: string;
+  bio?: string;
+  password: string;
+}
+
+export interface SignInPayload {
+  identifier: string;
+  password: string;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  phone?: string;
+  accountRole?: AccountRole;
+  location?: string;
+  bio?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: UserProfile;
+}
 
 export type ThemeMode = "dark" | "light" | "system";
 

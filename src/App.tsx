@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect } from "react";
 import "@/theme/velodrive.css";
+import { LogIn, User } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { FolderPickerModal } from "@/components/modals/FolderPickerModal";
 import { DeletionResultBanner } from "@/components/modals/DeletionResultBanner";
+import { AuthOverlay } from "@/components/auth/AuthOverlay";
 import { QuickScanPage } from "@/pages/QuickScanPage";
 import { useStorageStore } from "@/store/useStorageStore";
 import { api } from "@/lib/tauri";
@@ -43,6 +45,9 @@ const ScanHistoryPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
 );
+const ProfilePage = lazy(() =>
+  import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
+);
 
 const OnboardingModal = lazy(() =>
   import("@/components/modals/OnboardingModal").then((m) => ({
@@ -73,12 +78,14 @@ const PAGE_TITLES: Record<string, string> = {
   "storage-analyzer": "Storage Analyzer",
   "cleanup-center": "Cleanup Center",
   "scan-history": "Scan History",
+  profile: "Profile",
   settings: "Settings",
 };
 
 export function App() {
   const {
     activePage,
+    setActivePage,
     initializeApp,
     refreshDrives,
     refreshHistory,
@@ -90,6 +97,8 @@ export function App() {
     pendingScanRequest,
     deletionModal,
     aboutOpen,
+    user,
+    openAuthModal,
   } = useStorageStore();
 
   useEffect(() => {
@@ -186,6 +195,8 @@ export function App() {
         return <CleanupCenterPage />;
       case "scan-history":
         return <ScanHistoryPage />;
+      case "profile":
+        return <ProfilePage />;
       case "settings":
         return <SettingsPage />;
       default:
@@ -197,6 +208,13 @@ export function App() {
     <TooltipProvider>
       <div
         data-scanning={activeScanId ? "true" : "false"}
+        onClickCapture={(e) => {
+          if (!user) {
+            e.preventDefault();
+            e.stopPropagation();
+            openAuthModal("signin");
+          }
+        }}
         className="relative flex h-screen w-screen overflow-hidden bg-bg-main text-text-primary"
       >
         {/* Lightweight radial ambient background bloom (zero CSS blur filter cost) */}
@@ -232,46 +250,81 @@ export function App() {
               </span>
             </div>
 
-            {/* Upgraded Drive Capacity & Live Status Pill */}
-            <div className="aurora-border-pill rounded-full p-[1px]">
-              <div className="inline-flex items-center gap-3 rounded-full bg-bg-card px-3.5 py-1.5 text-[11px] font-medium text-text-primary shadow-sm">
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full aurora-4color ${
-                    activeScanId ? "animate-pulse" : ""
-                  }`}
-                />
-                {activeScanId ? (
-                  <span>Scanning Drives Live</span>
-                ) : drives.length > 0 ? (
-                  <div className="flex items-center gap-3">
-                    {drives.slice(0, 3).map((d) => (
-                      <div
-                        key={d.mountPoint}
-                        className="flex items-center gap-1.5"
-                        title={`${d.mountPoint} · ${Math.round(d.usagePercent)}% used`}
-                      >
-                        <span className="font-mono text-[11px] font-semibold text-text-primary">
-                          {d.mountPoint.replace("\\", "")}
-                        </span>
-                        <span className="h-1.5 w-8 overflow-hidden rounded-full bg-bg-secondary border border-border">
-                          <span
-                            className="block h-full rounded-full aurora-4color"
-                            style={{ width: `${Math.min(100, Math.round(d.usagePercent))}%` }}
-                          />
-                        </span>
-                      </div>
-                    ))}
-                    <span className="text-text-muted hidden sm:inline">· Ready</span>
-                  </div>
-                ) : (
-                  <span>Local Volumes · Ready</span>
-                )}
+            <div className="flex items-center gap-2.5">
+              {/* Upgraded Drive Capacity & Live Status Pill */}
+              <div className="aurora-border-pill rounded-full p-[1px]">
+                <div className="inline-flex items-center gap-3 rounded-full bg-bg-card px-3.5 py-1.5 text-[11px] font-medium text-text-primary shadow-sm">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full aurora-4color ${
+                      activeScanId ? "animate-pulse" : ""
+                    }`}
+                  />
+                  {activeScanId ? (
+                    <span>Scanning Drives Live</span>
+                  ) : drives.length > 0 ? (
+                    <div className="flex items-center gap-3">
+                      {drives.slice(0, 3).map((d) => (
+                        <div
+                          key={d.mountPoint}
+                          className="flex items-center gap-1.5"
+                          title={`${d.mountPoint} · ${Math.round(d.usagePercent)}% used`}
+                        >
+                          <span className="font-mono text-[11px] font-semibold text-text-primary">
+                            {d.mountPoint.replace("\\", "")}
+                          </span>
+                          <span className="h-1.5 w-8 overflow-hidden rounded-full bg-bg-secondary border border-border">
+                            <span
+                              className="block h-full rounded-full aurora-4color"
+                              style={{ width: `${Math.min(100, Math.round(d.usagePercent))}%` }}
+                            />
+                          </span>
+                        </div>
+                      ))}
+                      <span className="text-text-muted hidden sm:inline">· Ready</span>
+                    </div>
+                  ) : (
+                    <span>Local Volumes · Ready</span>
+                  )}
+                </div>
               </div>
+
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => setActivePage("profile")}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-card px-3 py-1.5 text-[11px] font-medium text-text-primary hover:bg-bg-hover transition-colors"
+                >
+                  <User className="h-3.5 w-3.5" />
+                  <span className="max-w-[120px] truncate">{user.fullName}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin")}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-semibold vd-exec-btn transition-opacity hover:opacity-90"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Sign In / Sign Up</span>
+                </button>
+              )}
             </div>
           </header>
 
           <main className="flex-1 overflow-y-auto px-6 py-6">
             <div className="mx-auto max-w-6xl space-y-5">
+              {!user && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#4285F4]/30 bg-bg-card px-4 py-3 text-xs text-text-primary shadow-sm">
+                  <span>
+                    Sign in or create an account to use VeloDrive — clicking any option opens Sign In / Sign Up.
+                  </span>
+                  <button
+                    type="button"
+                    className="rounded-full px-3 py-1 text-[11px] font-semibold vd-exec-btn"
+                  >
+                    Sign In / Sign Up
+                  </button>
+                </div>
+              )}
               {scanError && (
                 <div className="rounded-lg border border-border bg-bg-secondary px-4 py-3 text-xs text-text-primary">
                   Scan error: {scanError}
@@ -302,6 +355,7 @@ export function App() {
         {aboutOpen && <AboutModal />}
       </Suspense>
       <FolderPickerModal />
+      <AuthOverlay />
     </TooltipProvider>
   );
 }

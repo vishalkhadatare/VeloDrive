@@ -6,6 +6,8 @@ import { checkPermissions, getDefaultLocations, listDrives } from "../engine/dri
 import { emptyRecycleBin, getRecycleBinStats } from "../engine/deleter.js";
 import { collectTempCandidates, getFolderContents } from "../engine/scanner.js";
 import { Setting } from "../models/Setting.js";
+import { User, toPublicUser } from "../models/User.js";
+import { readBearerPayload } from "../utils/authToken.js";
 import { AppError } from "../middleware/errorHandler.js";
 
 export function getHealth(_req, res) {
@@ -18,15 +20,22 @@ export function getHealth(_req, res) {
   });
 }
 
-export async function getBootstrapHandler(_req, res) {
-  const [settings, drives] = await Promise.all([
+export async function getBootstrapHandler(req, res) {
+  const tokenPayload = readBearerPayload(req);
+  const [settings, drives, userDoc] = await Promise.all([
     Setting.getOrCreateDefaults(),
     listDrives(),
+    tokenPayload?.userId ? User.findById(tokenPayload.userId).lean().catch(() => null) : null,
   ]);
   const accessible = drives.filter((d) => d.accessible).map((d) => d.mountPoint);
   const defaultLocations =
     accessible.length > 0 ? accessible : process.platform === "win32" ? ["C:\\"] : ["/"];
-  res.json({ settings, drives, defaultLocations });
+  res.json({
+    settings,
+    drives,
+    defaultLocations,
+    user: userDoc ? toPublicUser(userDoc) : null,
+  });
 }
 
 export async function getDrivesHandler(req, res) {

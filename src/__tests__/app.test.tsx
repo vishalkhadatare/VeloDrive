@@ -59,6 +59,7 @@ describe("StorageX store selection", () => {
       },
       drives: [],
       defaultLocations: ["C:\\"],
+      user: null,
     });
     vi.spyOn(api, "getScanHistory").mockResolvedValue([]);
     vi.spyOn(api, "getCleanupHistory").mockResolvedValue([]);
@@ -109,6 +110,20 @@ describe("StorageX store selection", () => {
     expect(st.activePage).toBe("storage-analyzer");
     expect(st.targetLocationPath).toBe("D:\\Models\\blobs");
     expect(st.highlightedFilePath).toBe("D:\\Models\\blobs\\model.bin");
+  });
+
+  it("opens auth modal in signin/signup mode and signs out cleanly", () => {
+    const store = useStorageStore.getState();
+    store.openAuthModal("signup");
+    expect(useStorageStore.getState().authModalOpen).toBe(true);
+    expect(useStorageStore.getState().authMode).toBe("signup");
+
+    store.closeAuthModal();
+    expect(useStorageStore.getState().authModalOpen).toBe(false);
+
+    store.signOut();
+    expect(useStorageStore.getState().user).toBeNull();
+    expect(useStorageStore.getState().authModalOpen).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import { openServerFolderPicker } from "@/components/modals/FolderPickerModal";
 import type {
   AppSettings,
+  AuthResponse,
   CleanupHistoryRecord,
   CustomScanConfig,
   DeletionRequest,
@@ -12,17 +13,43 @@ import type {
   ScanProgressEvent,
   ScanResultPayload,
   ScanSummary,
+  SignInPayload,
+  SignUpPayload,
   TempCandidate,
+  UpdateProfilePayload,
+  UserProfile,
 } from "@/types/storage";
 
 export type UnlistenFn = () => void;
 
 const API_BASE = "/api";
+const AUTH_TOKEN_KEY = "velodrive-auth-token";
+
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken();
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
     ...init,
@@ -125,7 +152,33 @@ export const api = {
       settings: AppSettings;
       drives: DriveInfo[];
       defaultLocations: string[];
+      user: UserProfile | null;
     }>("/bootstrap"),
+  signUp: async (payload: SignUpPayload): Promise<AuthResponse> => {
+    const res = await requestJson<AuthResponse>("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    setAuthToken(res.token);
+    return res;
+  },
+  signIn: async (payload: SignInPayload): Promise<AuthResponse> => {
+    const res = await requestJson<AuthResponse>("/auth/signin", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    setAuthToken(res.token);
+    return res;
+  },
+  getMe: () => requestJson<{ user: UserProfile }>("/auth/me"),
+  updateProfile: (payload: UpdateProfilePayload) =>
+    requestJson<{ user: UserProfile }>("/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  signOut: () => {
+    setAuthToken(null);
+  },
   getDrives: (fresh = false) =>
     requestJson<DriveInfo[]>(fresh ? "/drives?fresh=1" : "/drives"),
   getDefaultLocations: () => requestJson<string[]>("/default-locations"),

@@ -12,8 +12,12 @@ import type {
   ScanProgressEvent,
   ScanResultPayload,
   ScanSummary,
+  SignInPayload,
+  SignUpPayload,
   TempCandidate,
   ThemeMode,
+  UpdateProfilePayload,
+  UserProfile,
 } from "@/types/storage";
 
 interface PendingDeletionModal {
@@ -36,6 +40,21 @@ interface StorageState {
   aboutOpen: boolean;
   onboardingOpen: boolean;
   pendingScanRequest: PendingScanRequest | null;
+
+  user: UserProfile | null;
+  authInitialized: boolean;
+  authModalOpen: boolean;
+  authMode: "signin" | "signup";
+  authLoading: boolean;
+  authError: string | null;
+
+  openAuthModal: (mode?: "signin" | "signup") => void;
+  closeAuthModal: () => void;
+  clearAuthError: () => void;
+  signIn: (payload: SignInPayload) => Promise<void>;
+  signUp: (payload: SignUpPayload) => Promise<void>;
+  updateUserProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  signOut: () => void;
 
   drives: DriveInfo[];
   drivesLoading: boolean;
@@ -159,6 +178,77 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   onboardingOpen: false,
   pendingScanRequest: null,
 
+  user: null,
+  authInitialized: false,
+  authModalOpen: false,
+  authMode: "signin",
+  authLoading: false,
+  authError: null,
+
+  openAuthModal: (mode = "signin") =>
+    set({ authModalOpen: true, authMode: mode, authError: null }),
+  closeAuthModal: () => set({ authModalOpen: false, authError: null }),
+  clearAuthError: () => set({ authError: null }),
+
+  signIn: async (payload) => {
+    set({ authLoading: true, authError: null });
+    try {
+      const res = await api.signIn(payload);
+      set({
+        user: res.user,
+        authInitialized: true,
+        authLoading: false,
+        authModalOpen: false,
+        authError: null,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sign in failed";
+      set({ authLoading: false, authError: msg });
+      throw err;
+    }
+  },
+
+  signUp: async (payload) => {
+    set({ authLoading: true, authError: null });
+    try {
+      const res = await api.signUp(payload);
+      set({
+        user: res.user,
+        authInitialized: true,
+        authLoading: false,
+        authModalOpen: false,
+        authError: null,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Account creation failed";
+      set({ authLoading: false, authError: msg });
+      throw err;
+    }
+  },
+
+  updateUserProfile: async (payload) => {
+    set({ authLoading: true, authError: null });
+    try {
+      const res = await api.updateProfile(payload);
+      set({ user: res.user, authLoading: false });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to update profile";
+      set({ authLoading: false, authError: msg });
+      throw err;
+    }
+  },
+
+  signOut: () => {
+    api.signOut();
+    set((state) => ({
+      user: null,
+      activePage: state.activePage === "profile" ? "quick-scan" : state.activePage,
+      authModalOpen: true,
+      authMode: "signin",
+      authError: null,
+    }));
+  },
+
   drives: [],
   drivesLoading: false,
   defaultLocations: [],
@@ -215,7 +305,11 @@ export const useStorageStore = create<StorageState>((set, get) => ({
     initInFlight = (async () => {
       try {
         // Single fast bootstrap request (< 15ms) — always start in fresh idle scan state on reload
-        const { settings, drives, defaultLocations } = await api.getBootstrap();
+        const { settings, drives, defaultLocations, user } = await api.getBootstrap();
+
+        if (!user) {
+          api.signOut();
+        }
 
         const mergedExclusions = Array.from(
           new Set([
@@ -234,7 +328,9 @@ export const useStorageStore = create<StorageState>((set, get) => ({
         set({
           settings: normalizedSettings,
           settingsLoaded: true,
-          onboardingOpen: !normalizedSettings.onboardingCompleted,
+          user: user ?? null,
+          authInitialized: true,
+          onboardingOpen: Boolean(user) && !normalizedSettings.onboardingCompleted,
           drives,
           defaultLocations: mergedDefaultLocations,
           isElevated: false,

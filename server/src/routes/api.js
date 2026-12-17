@@ -33,6 +33,12 @@ import {
   getSettingsHandler,
   updateSettingsHandler,
 } from "../controllers/cleanupController.js";
+import {
+  getMeHandler,
+  signInHandler,
+  signUpHandler,
+  updateProfileHandler,
+} from "../controllers/authController.js";
 
 const router = Router();
 
@@ -65,6 +71,12 @@ router.post("/scans/:scanId/resume", asyncHandler(resumeScan));
 router.post("/scans/:scanId/cancel", asyncHandler(cancelScan));
 router.get("/scans/:scanId", asyncHandler(getScanById));
 router.delete("/scans/:scanId", asyncHandler(deleteScanById));
+
+// Authentication & Profile
+router.post("/auth/signup", asyncHandler(signUpHandler));
+router.post("/auth/signin", asyncHandler(signInHandler));
+router.get("/auth/me", asyncHandler(getMeHandler));
+router.put("/auth/profile", asyncHandler(updateProfileHandler));
 
 // History & Settings
 router.get("/cleanup-history", asyncHandler(getCleanupHistoryHandler));
