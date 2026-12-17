@@ -25,7 +25,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 
 export function StorageAnalyzerPage() {
-  const { drives, currentResult, settings } = useStorageStore();
+  const {
+    drives,
+    currentResult,
+    settings,
+    targetLocationPath,
+    highlightedFilePath,
+    clearTargetLocation,
+  } = useStorageStore();
 
   const [currentPath, setCurrentPath] = useState<string>("");
   const [contents, setContents] = useState<FolderContents | null>(null);
@@ -57,20 +64,27 @@ export function StorageAnalyzerPage() {
   };
 
   useEffect(() => {
-    if (!currentPath && drives.length > 0) {
+    if (targetLocationPath) {
+      void openDirectory(targetLocationPath);
+    } else if (!currentPath && drives.length > 0) {
       const firstAccessible = drives.find((d) => d.accessible) || drives[0];
       if (firstAccessible) {
         void openDirectory(firstAccessible.mountPoint);
       }
     }
-  }, [drives]);
+  }, [drives, targetLocationPath]);
 
   const sortedFolders = [...(contents?.folders ?? [])].sort((a, b) =>
     sortBy === "size" ? b.sizeBytes - a.sizeBytes : a.name.localeCompare(b.name)
   );
-  const sortedFiles = [...(contents?.files ?? [])].sort((a, b) =>
-    sortBy === "size" ? b.sizeBytes - a.sizeBytes : a.name.localeCompare(b.name)
-  );
+  const sortedFiles = [...(contents?.files ?? [])].sort((a, b) => {
+    if (highlightedFilePath) {
+      const aMatch = a.path.toLowerCase() === highlightedFilePath.toLowerCase();
+      const bMatch = b.path.toLowerCase() === highlightedFilePath.toLowerCase();
+      if (aMatch !== bMatch) return aMatch ? -1 : 1;
+    }
+    return sortBy === "size" ? b.sizeBytes - a.sizeBytes : a.name.localeCompare(b.name);
+  });
 
   const chartData = sortedFolders.slice(0, 8).map((f) => ({
     name: f.name.length > 16 ? `${f.name.slice(0, 14)}…` : f.name,
@@ -191,7 +205,10 @@ export function StorageAnalyzerPage() {
                   <button
                     key={folder.path}
                     type="button"
-                    onClick={() => void openDirectory(folder.path)}
+                    onClick={() => {
+                      clearTargetLocation();
+                      void openDirectory(folder.path);
+                    }}
                     className="flex w-full items-center justify-between gap-4 px-5 py-3 text-left text-xs hover:bg-bg-hover transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -218,25 +235,57 @@ export function StorageAnalyzerPage() {
                   </button>
                 ))}
 
-                {sortedFiles.slice(0, 200).map((file) => (
-                  <div
-                    key={file.path}
-                    className="flex items-center justify-between gap-4 px-5 py-2.5 text-xs hover:bg-bg-hover/40"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <File className="h-4 w-4 shrink-0 text-text-muted" />
-                      <div className="min-w-0">
-                        <p className="text-text-primary truncate">{file.name}</p>
-                        <p className="text-[11px] text-text-muted">
-                          {file.category} · {formatDate(file.modifiedAt)}
-                        </p>
+                {sortedFiles.slice(0, 200).map((file) => {
+                  const isHighlighted =
+                    Boolean(highlightedFilePath) &&
+                    file.path.toLowerCase() === highlightedFilePath!.toLowerCase();
+                  return (
+                    <div
+                      key={file.path}
+                      className={`flex items-center justify-between gap-4 px-5 py-2.5 text-xs transition-colors ${
+                        isHighlighted
+                          ? "bg-[#4285F4]/12 ring-1 ring-inset ring-[#4285F4]/40"
+                          : "hover:bg-bg-hover/40"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <File
+                          className={`h-4 w-4 shrink-0 ${
+                            isHighlighted ? "text-[#4285F4]" : "text-text-muted"
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <p className="font-medium text-text-primary truncate">
+                              {file.name}
+                            </p>
+                            {isHighlighted && (
+                              <span className="shrink-0 rounded-full bg-[#4285F4]/15 px-2 py-0.5 text-[10px] font-medium text-[#4285F4]">
+                                Located File
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-[11px] text-text-muted truncate">
+                            {file.category} · {formatDate(file.modifiedAt)} · {file.path}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-medium text-text-primary tabular-nums">
+                          {formatBytes(file.sizeBytes)}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void api.revealInExplorer(file.path)}
+                          title="Show in Windows Explorer"
+                        >
+                          <FolderOpen className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
                     </div>
-                    <span className="font-medium text-text-primary shrink-0">
-                      {formatBytes(file.sizeBytes)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
 
                 {sortedFolders.length === 0 && sortedFiles.length === 0 && (
                   <div className="p-8 text-center text-xs text-text-muted">

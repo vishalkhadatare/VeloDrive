@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock, FolderOpen, Info, Search, Trash2 } from "lucide-react";
 import { useStorageStore } from "@/store/useStorageStore";
-import { api } from "@/lib/tauri";
 import { formatBytes, formatDate, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,6 +24,7 @@ export function OldFilesPage() {
     toggleFileSelection,
     openDeletionModal,
     setActivePage,
+    navigateToFileLocation,
   } = useStorageStore();
 
   const [daysFilter, setDaysFilter] = useState<number>(90);
@@ -274,7 +274,8 @@ export function OldFilesPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => void api.revealInExplorer(file.path)}
+                          onClick={() => navigateToFileLocation(file.path)}
+                          title="Go to file location"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                         </Button>

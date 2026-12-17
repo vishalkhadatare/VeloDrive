@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import mongoose from "mongoose";
 import { checkPermissions, getDefaultLocations, listDrives } from "../engine/drives.js";
 import { emptyRecycleBin, getRecycleBinStats } from "../engine/deleter.js";
@@ -146,11 +146,25 @@ export function revealInExplorerHandler(req, res) {
   if (!filePath || !path.isAbsolute(filePath) || filePath.includes("..")) {
     throw new AppError("Valid absolute path is required.", 400);
   }
-  if (!fs.existsSync(filePath)) {
+  const resolved = path.resolve(filePath);
+  if (!fs.existsSync(resolved)) {
     throw new AppError("Target path does not exist.", 404);
   }
   if (process.platform === "win32") {
-    execFile("explorer.exe", [`/select,${path.resolve(filePath)}`], () => {});
+    const isDir = fs.lstatSync(resolved).isDirectory();
+    if (isDir) {
+      spawn("explorer.exe", [`"${resolved}"`], {
+        detached: true,
+        stdio: "ignore",
+        windowsVerbatimArguments: true,
+      }).unref();
+    } else {
+      spawn("explorer.exe", [`/select,"${resolved}"`], {
+        detached: true,
+        stdio: "ignore",
+        windowsVerbatimArguments: true,
+      }).unref();
+    }
   }
   res.json({ ok: true });
 }
@@ -160,11 +174,15 @@ export function openFileHandler(req, res) {
   if (!filePath || !path.isAbsolute(filePath) || filePath.includes("..")) {
     throw new AppError("Valid absolute path is required.", 400);
   }
-  if (!fs.existsSync(filePath)) {
+  const resolved = path.resolve(filePath);
+  if (!fs.existsSync(resolved)) {
     throw new AppError("Target path does not exist.", 404);
   }
   if (process.platform === "win32") {
-    execFile("cmd.exe", ["/c", "start", "", path.resolve(filePath)], () => {});
+    spawn("cmd.exe", ["/c", "start", "", resolved], {
+      detached: true,
+      stdio: "ignore",
+    }).unref();
   }
   res.json({ ok: true });
 }

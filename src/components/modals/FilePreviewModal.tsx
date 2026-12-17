@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { useStorageStore } from "@/store/useStorageStore";
 import { api } from "@/lib/tauri";
 import { formatBytes } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ interface FilePreviewModalProps {
 }
 
 export function FilePreviewModal({ path, onClose }: FilePreviewModalProps) {
+  const { navigateToFileLocation } = useStorageStore();
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<{
     kind: "text" | "binary" | "image" | "unavailable";
@@ -78,10 +80,13 @@ export function FilePreviewModal({ path, onClose }: FilePreviewModalProps) {
           {path && (
             <Button
               variant="outline"
-              onClick={() => void api.revealInExplorer(path)}
+              onClick={() => {
+                onClose();
+                navigateToFileLocation(path);
+              }}
             >
               <FolderOpen className="h-4 w-4" />
-              Open Folder
+              Open Location
             </Button>
           )}
           <Button variant="primary" onClick={onClose}>

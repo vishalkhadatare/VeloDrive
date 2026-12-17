@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, ChevronLeft, ChevronRight, Eye, FileBarChart2, FolderOpen, Search, Trash2 } from "lucide-react";
 import { useStorageStore } from "@/store/useStorageStore";
-import { api } from "@/lib/tauri";
 import { formatBytes, formatDate, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,6 +27,7 @@ export function LargeFilesPage() {
     toggleFileSelection,
     openDeletionModal,
     setActivePage,
+    navigateToFileLocation,
   } = useStorageStore();
 
   const [minBytes, setMinBytes] = useState<number>(100 * 1024 * 1024);
@@ -277,8 +277,8 @@ export function LargeFilesPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => void api.revealInExplorer(file.path)}
-                            title="Open folder"
+                            onClick={() => navigateToFileLocation(file.path)}
+                            title="Go to file location"
                           >
                             <FolderOpen className="h-3.5 w-3.5" />
                           </Button>

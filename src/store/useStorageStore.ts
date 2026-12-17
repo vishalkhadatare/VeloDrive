@@ -58,8 +58,12 @@ interface StorageState {
   deletionModal: PendingDeletionModal;
   lastDeletionResult: DeletionResult | null;
   deleting: boolean;
+  targetLocationPath: string | null;
+  highlightedFilePath: string | null;
 
   setActivePage: (page: NavPage) => void;
+  navigateToFileLocation: (filePath: string) => void;
+  clearTargetLocation: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setAboutOpen: (open: boolean) => void;
   setOnboardingOpen: (open: boolean) => void;
@@ -177,8 +181,26 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   },
   lastDeletionResult: null,
   deleting: false,
+  targetLocationPath: null,
+  highlightedFilePath: null,
 
   setActivePage: (page) => set({ activePage: page }),
+  navigateToFileLocation: (filePath) => {
+    const cleaned = filePath.replace(/[/\\]+$/, "");
+    const lastSep = Math.max(cleaned.lastIndexOf("\\"), cleaned.lastIndexOf("/"));
+    let parentDir = lastSep > 0 ? cleaned.slice(0, lastSep) : cleaned;
+    if (parentDir.length === 2 && parentDir[1] === ":") {
+      parentDir = `${parentDir}\\`;
+    }
+    set({
+      activePage: "storage-analyzer",
+      targetLocationPath: parentDir,
+      highlightedFilePath: filePath,
+    });
+    void api.revealInExplorer(filePath).catch(() => {});
+  },
+  clearTargetLocation: () =>
+    set({ targetLocationPath: null, highlightedFilePath: null }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setAboutOpen: (open) => set({ aboutOpen: open }),
   setOnboardingOpen: (open) => set({ onboardingOpen: open }),

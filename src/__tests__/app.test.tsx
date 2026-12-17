@@ -99,5 +99,14 @@ describe("StorageX store selection", () => {
     await store.initializeApp();
     expect(useStorageStore.getState().currentResult).toBeNull();
   });
+
+  it("redirects to Storage Analyzer with parent folder and highlighted file", () => {
+    const store = useStorageStore.getState();
+    store.navigateToFileLocation("D:\\Models\\blobs\\model.bin");
+    const st = useStorageStore.getState();
+    expect(st.activePage).toBe("storage-analyzer");
+    expect(st.targetLocationPath).toBe("D:\\Models\\blobs");
+    expect(st.highlightedFilePath).toBe("D:\\Models\\blobs\\model.bin");
+  });
 });
 

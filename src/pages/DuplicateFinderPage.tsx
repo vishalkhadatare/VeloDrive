@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckSquare, ChevronLeft, ChevronRight, Copy, FolderOpen, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { useStorageStore } from "@/store/useStorageStore";
-import { api } from "@/lib/tauri";
 import { getSafeDuplicateSummary } from "@/lib/duplicateSafety";
 import { formatBytes, formatDate, formatNumber } from "@/lib/utils";
 import type { FileCategory } from "@/types/storage";
@@ -32,6 +31,7 @@ export function DuplicateFinderPage() {
     deselectMultipleFiles,
     openDeletionModal,
     setActivePage,
+    navigateToFileLocation,
   } = useStorageStore();
 
   const [categoryFilter, setCategoryFilter] = useState<"all" | FileCategory>("all");
@@ -396,8 +396,8 @@ export function DuplicateFinderPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => void api.revealInExplorer(file.path)}
-                            title="Open containing folder"
+                            onClick={() => navigateToFileLocation(file.path)}
+                            title="Go to file location"
                           >
                             <FolderOpen className="h-3.5 w-3.5" />
                           </Button>
