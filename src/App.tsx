@@ -205,7 +205,9 @@ export function App() {
                 </div>
               )}
               <DeletionResultBanner />
-              {renderPage()}
+              <div key={activePage} className="vd-page-enter">
+                {renderPage()}
+              </div>
             </div>
           </main>
         </div>

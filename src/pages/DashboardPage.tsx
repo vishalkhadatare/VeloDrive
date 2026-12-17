@@ -105,10 +105,14 @@ export function DashboardPage() {
 
       {/* Top Real Drive Capacity Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
+        <Card className="relative overflow-hidden">
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#4285F4]/70 to-transparent" />
           <CardHeader className="pb-2">
-            <CardDescription>Total Storage</CardDescription>
-            <CardTitle className="text-2xl font-semibold tracking-tight">
+            <CardDescription className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4285F4]" />
+              Total Storage
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums">
               {formatBytes(totalStorage)}
             </CardTitle>
           </CardHeader>
@@ -117,37 +121,49 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="relative overflow-hidden">
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#FBBC05]/70 to-transparent" />
           <CardHeader className="pb-2">
-            <CardDescription>Used Storage</CardDescription>
-            <CardTitle className="text-2xl font-semibold tracking-tight">
+            <CardDescription className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FBBC05]" />
+              Used Storage
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums">
               {formatBytes(usedStorage)}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <Progress value={usagePct} />
-            <p className="text-xs text-text-muted">
+            <p className="text-xs text-text-muted tabular-nums">
               {usagePct.toFixed(1)}% capacity utilized
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="relative overflow-hidden">
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#34A853]/70 to-transparent" />
           <CardHeader className="pb-2">
-            <CardDescription>Available Storage</CardDescription>
-            <CardTitle className="text-2xl font-semibold tracking-tight">
+            <CardDescription className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#34A853]" />
+              Available Storage
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums">
               {formatBytes(availableStorage)}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-text-muted">
+          <CardContent className="text-xs text-text-muted tabular-nums">
             {(100 - usagePct).toFixed(1)}% free space remaining
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="relative overflow-hidden">
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#EA4335]/70 to-transparent" />
           <CardHeader className="pb-2">
-            <CardDescription>Potentially Recoverable</CardDescription>
-            <CardTitle className="text-2xl font-semibold tracking-tight">
+            <CardDescription className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#EA4335]" />
+              Potentially Recoverable
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums">
               {summary ? formatBytes(summary.potentiallyRecoverableBytes) : "—"}
             </CardTitle>
           </CardHeader>

@@ -134,7 +134,7 @@ export function DuplicateFinderPage() {
             Duplicate Finder
           </h1>
           <p className="mt-1 text-xs text-text-secondary">
-            Verified byte-for-byte duplicates grouped by file size, partial hash, and full BLAKE3 content hash.
+            Verified byte-for-byte duplicates grouped by file size, partial hash, and full SHA-256 content hash.
           </p>
         </div>
 
@@ -340,7 +340,7 @@ export function DuplicateFinderPage() {
                     </div>
                     <CardDescription className="mt-1 font-mono text-[11px]">
                       {formatBytes(group.sizeBytes)} each ·{" "}
-                      {formatBytes(group.recoverableBytes)} recoverable · BLAKE3{" "}
+                      {formatBytes(group.recoverableBytes)} recoverable · SHA-256{" "}
                       {group.hash.slice(0, 12)}…
                     </CardDescription>
                   </div>

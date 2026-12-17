@@ -189,3 +189,34 @@ body {
   background: linear-gradient(135deg, #1d4ed8 0%, #059669 100%);
   border-color: rgba(52, 168, 83, 0.5);
 }
+
+/* Subtle glass card elevation + top edge sheen */
+.vd-card-glass {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.dark .vd-card-glass {
+  box-shadow: 0 10px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.vd-card-glass:hover {
+  border-color: rgba(66, 133, 244, 0.22);
+}
+
+/* Smooth subtle tab entrance */
+@keyframes vdPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vd-page-enter {
+  animation: vdPageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

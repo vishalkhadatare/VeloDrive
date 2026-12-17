@@ -133,7 +133,7 @@ export function Sidebar() {
                   "relative flex h-9 w-full items-center gap-3 rounded-full px-3.5 text-[13px] transition-all duration-150",
                   sidebarCollapsed && "justify-center px-0 h-9 w-9 mx-auto",
                   active
-                    ? "bg-bg-hover text-text-primary font-semibold"
+                    ? "bg-gradient-to-r from-[#4285F4]/12 via-bg-hover to-bg-hover/50 text-text-primary font-semibold ring-1 ring-[#4285F4]/20"
                     : "text-text-secondary hover:bg-bg-hover/70 hover:text-text-primary"
                 )}
               >

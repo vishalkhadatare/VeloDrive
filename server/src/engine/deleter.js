@@ -234,21 +234,24 @@ let cachedRecycleStats = { itemCount: 0, totalBytes: 0 };
 let cachedRecycleAt = 0;
 
 /**
- * Reads Windows $Recycle.Bin metadata ($I* index files) directly in Node.js (< 15 ms, zero PowerShell stall).
+ * Reads Windows $Recycle.Bin metadata ($I* index files) in parallel batches with a strict 400ms budget.
  */
 export async function getRecycleBinStats() {
   if (process.platform !== "win32") {
     return { itemCount: 0, totalBytes: 0 };
   }
   const now = Date.now();
-  if (now - cachedRecycleAt < 10_000) {
+  if (now - cachedRecycleAt < 15_000) {
     return cachedRecycleStats;
   }
 
+  const deadline = now + 400;
   let itemCount = 0;
   let totalBytes = 0;
+  const headerPaths = [];
 
   for (let code = 67; code <= 90; code++) {
+    if (Date.now() > deadline) break;
     const rbRoot = `${String.fromCharCode(code)}:\\$Recycle.Bin`;
     if (!fs.existsSync(rbRoot)) continue;
     let sidDirs = [];
@@ -258,36 +261,46 @@ export async function getRecycleBinStats() {
       continue;
     }
     for (const sid of sidDirs) {
-      if (!sid.isDirectory()) continue;
+      if (!sid.isDirectory() || Date.now() > deadline) continue;
       const sidPath = path.join(rbRoot, sid.name);
-      let entries = [];
       try {
-        entries = await fs.promises.readdir(sidPath, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        if (!entry.name.startsWith("$I")) continue;
-        itemCount++;
-        try {
-          const handle = await fs.promises.open(path.join(sidPath, entry.name), "r");
-          try {
-            const buf = Buffer.allocUnsafe(16);
-            const { bytesRead } = await handle.read(buf, 0, 16, 0);
-            if (bytesRead >= 16) {
-              const sz = Number(buf.readBigUInt64LE(8));
-              if (Number.isFinite(sz) && sz >= 0) {
-                totalBytes += sz;
-              }
-            }
-          } finally {
-            await handle.close();
+        const entries = await fs.promises.readdir(sidPath, { withFileTypes: true });
+        for (const entry of entries) {
+          if (!entry.name.startsWith("$I")) continue;
+          itemCount++;
+          if (headerPaths.length < 1500) {
+            headerPaths.push(path.join(sidPath, entry.name));
           }
-        } catch {
-          // ignore unreadable entry
         }
+      } catch {
+        // skip inaccessible SID directory
       }
     }
+  }
+
+  for (let i = 0; i < headerPaths.length; i += 64) {
+    if (Date.now() > deadline) break;
+    const chunk = headerPaths.slice(i, i + 64);
+    const sizes = await Promise.all(
+      chunk.map(async (fp) => {
+        let handle;
+        try {
+          handle = await fs.promises.open(fp, "r");
+          const buf = Buffer.allocUnsafe(16);
+          const { bytesRead } = await handle.read(buf, 0, 16, 0);
+          if (bytesRead >= 16) {
+            const sz = Number(buf.readBigUInt64LE(8));
+            return Number.isFinite(sz) && sz >= 0 ? sz : 0;
+          }
+          return 0;
+        } catch {
+          return 0;
+        } finally {
+          if (handle) await handle.close().catch(() => {});
+        }
+      })
+    );
+    for (const sz of sizes) totalBytes += sz;
   }
 
   cachedRecycleStats = { itemCount, totalBytes };
