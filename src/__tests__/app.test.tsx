@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "../lib/tauri";
 import { formatBytes, formatDuration, formatNumber } from "../lib/utils";
 import { useStorageStore } from "../store/useStorageStore";
 
@@ -48,6 +49,55 @@ describe("StorageX store selection", () => {
 
     store.cancelScanPermission();
     expect(useStorageStore.getState().pendingScanRequest).toBeNull();
+  });
+
+  it("returns to a fresh idle state (currentResult: null) on app reload", async () => {
+    vi.spyOn(api, "getSettings").mockResolvedValue({
+      ...useStorageStore.getState().settings,
+      onboardingCompleted: true,
+    });
+    vi.spyOn(api, "getDrives").mockResolvedValue([]);
+    vi.spyOn(api, "getDefaultLocations").mockResolvedValue(["C:\\"]);
+    vi.spyOn(api, "getScanHistory").mockResolvedValue([]);
+    vi.spyOn(api, "getCleanupHistory").mockResolvedValue([]);
+
+    const store = useStorageStore.getState();
+    useStorageStore.setState({
+      currentResult: {
+        summary: {
+          scanId: "old-scan",
+          mode: "quick",
+          startedAt: 1,
+          finishedAt: 2,
+          durationMs: 100,
+          targets: ["C:\\"],
+          filesScanned: 10,
+          foldersScanned: 2,
+          totalBytesAnalyzed: 1024,
+          duplicateGroupsCount: 0,
+          duplicateFilesCount: 0,
+          duplicateRecoverableBytes: 0,
+          largeFilesCount: 0,
+          oldFilesCount: 0,
+          tempFilesCount: 0,
+          tempBytes: 0,
+          potentiallyRecoverableBytes: 0,
+          permissionErrorsCount: 0,
+          skippedFilesCount: 0,
+          status: "completed",
+        },
+        categories: [],
+        largestFolders: [],
+        duplicateGroups: [],
+        largeFiles: [],
+        oldFiles: [],
+        tempCandidates: [],
+        errors: [],
+      },
+    });
+
+    await store.initializeApp();
+    expect(useStorageStore.getState().currentResult).toBeNull();
   });
 });
 

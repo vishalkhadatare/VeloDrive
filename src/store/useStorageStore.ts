@@ -128,6 +128,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 function applyThemeToDom(theme: ThemeMode) {
+  if (typeof document === "undefined") return;
   const root = document.documentElement;
   if (theme === "dark") {
     root.classList.add("dark");
@@ -186,12 +187,11 @@ export const useStorageStore = create<StorageState>((set, get) => ({
     if (initInFlight) return initInFlight;
     initInFlight = (async () => {
       try {
-        // Phase 1: fast critical state (< 25ms) so UI renders immediately with zero loading freeze
-        const [settings, drives, defaultLocations, latest, history] = await Promise.all([
+        // Phase 1: fast critical state (< 25ms) — always start in fresh idle scan state on reload
+        const [settings, drives, defaultLocations, history] = await Promise.all([
           api.getSettings(),
           api.getDrives(),
           api.getDefaultLocations(),
-          api.getLatestScanResult(),
           api.getScanHistory(),
         ]);
 
@@ -216,20 +216,24 @@ export const useStorageStore = create<StorageState>((set, get) => ({
           drives,
           defaultLocations: mergedDefaultLocations,
           isElevated: false,
-          currentResult: latest,
+          activeScanId: null,
+          scanProgress: null,
+          scanError: null,
+          currentResult: null,
+          selectedForDeletion: {},
+          lastDeletionResult: null,
           scanHistory: history,
         });
 
-        // Phase 2: secondary telemetry loaded silently in background
-        void Promise.all([
-          api.getCleanupHistory().then((cleanupHistory) => set({ cleanupHistory })).catch(() => {}),
-          api.getTempCandidates().then((tempCandidates) => set({ tempCandidates })).catch(() => {}),
-          api.getRecycleBinStats().then((recycleBinStats) => set({ recycleBinStats })).catch(() => {}),
-        ]);
+        // Phase 2: lightweight audit history in background
+        void api
+          .getCleanupHistory()
+          .then((cleanupHistory) => set({ cleanupHistory }))
+          .catch(() => {});
       } catch (err) {
         console.error("Failed to initialize VeloDrive:", err);
         applyThemeToDom("dark");
-        set({ settingsLoaded: true });
+        set({ settingsLoaded: true, currentResult: null });
       } finally {
         initInFlight = null;
       }
