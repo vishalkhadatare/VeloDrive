@@ -199,7 +199,12 @@ export const useStorageStore = create<StorageState>((set, get) => ({
         authLoading: false,
         authModalOpen: false,
         authError: null,
+        scanHistory: [],
+        cleanupHistory: [],
+        snapshotResult: null,
+        currentResult: null,
       });
+      void get().refreshHistory();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sign in failed";
       set({ authLoading: false, authError: msg });
@@ -217,7 +222,12 @@ export const useStorageStore = create<StorageState>((set, get) => ({
         authLoading: false,
         authModalOpen: false,
         authError: null,
+        scanHistory: [],
+        cleanupHistory: [],
+        snapshotResult: null,
+        currentResult: null,
       });
+      void get().refreshHistory();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Account creation failed";
       set({ authLoading: false, authError: msg });
@@ -245,6 +255,10 @@ export const useStorageStore = create<StorageState>((set, get) => ({
       authModalOpen: true,
       authMode: "signin",
       authError: null,
+      scanHistory: [],
+      cleanupHistory: [],
+      snapshotResult: null,
+      currentResult: null,
     }));
   },
 

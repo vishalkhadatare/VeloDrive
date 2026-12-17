@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { FolderOpen, History, Trash2 } from "lucide-react";
 import { useStorageStore } from "@/store/useStorageStore";
 import { formatBytes, formatDateTime, formatDuration, formatNumber } from "@/lib/utils";
@@ -7,12 +8,20 @@ import { Badge } from "@/components/ui/badge";
 
 export function ScanHistoryPage() {
   const {
+    user,
     scanHistory,
     cleanupHistory,
+    refreshHistory,
     loadScanById,
     removeScanHistory,
     snapshotResult,
   } = useStorageStore();
+
+  useEffect(() => {
+    if (user?.id) {
+      void refreshHistory();
+    }
+  }, [user?.id, refreshHistory]);
 
   return (
     <div className="space-y-6">

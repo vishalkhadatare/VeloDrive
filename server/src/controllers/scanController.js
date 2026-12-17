@@ -9,6 +9,7 @@ import { Scan } from "../models/Scan.js";
 import { ScanFile } from "../models/ScanFile.js";
 import { Setting } from "../models/Setting.js";
 import { AppError } from "../middleware/errorHandler.js";
+import { readBearerPayload } from "../utils/authToken.js";
 
 const scanEvents = new EventEmitter();
 scanEvents.setMaxListeners(50);
@@ -42,7 +43,7 @@ function normalizeScanConfig(body) {
   };
 }
 
-async function spawnBackgroundScan(mode, rawConfig) {
+async function spawnBackgroundScan(mode, rawConfig, userId = null) {
   const scanId = uuidv4();
   const settings = await Setting.getOrCreateDefaults().catch(() => ({
     hashPartialThresholdBytes: 16384,
@@ -54,6 +55,7 @@ async function spawnBackgroundScan(mode, rawConfig) {
   const worker = new Worker(WORKER_URL, {
     workerData: {
       scanId,
+      userId: userId || null,
       mode,
       config: rawConfig,
       partialThreshold,
@@ -95,20 +97,23 @@ async function spawnBackgroundScan(mode, rawConfig) {
 }
 
 export async function startQuickScan(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
   const cfg = normalizeScanConfig(req.body);
-  const scanId = await spawnBackgroundScan("quick", quickToCustom(cfg));
+  const scanId = await spawnBackgroundScan("quick", quickToCustom(cfg), userId);
   res.status(202).json({ scanId });
 }
 
 export async function startDeepScan(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
   const cfg = normalizeScanConfig(req.body);
-  const scanId = await spawnBackgroundScan("deep", cfg);
+  const scanId = await spawnBackgroundScan("deep", cfg, userId);
   res.status(202).json({ scanId });
 }
 
 export async function startCustomScan(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
   const cfg = normalizeScanConfig(req.body);
-  const scanId = await spawnBackgroundScan("custom", cfg);
+  const scanId = await spawnBackgroundScan("custom", cfg, userId);
   res.status(202).json({ scanId });
 }
 
@@ -163,8 +168,9 @@ export function streamScanEvents(req, res) {
   });
 }
 
-export async function getScanHistory(_req, res) {
-  const docs = await Scan.find({})
+export async function getScanHistory(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
+  const docs = await Scan.find({ userId })
     .sort({ finishedAt: -1 })
     .limit(50)
     .select(
@@ -174,14 +180,20 @@ export async function getScanHistory(_req, res) {
   res.json(docs);
 }
 
-export async function getLatestScan(_req, res) {
-  const latest = await Scan.findOne({}).sort({ finishedAt: -1 }).select("scanId").lean();
+export async function getLatestScan(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
+  const latest = await Scan.findOne({ userId }).sort({ finishedAt: -1 }).select("scanId").lean();
   if (!latest) return res.json(null);
   const payload = await getScanPayloadById(latest.scanId);
   res.json(payload);
 }
 
 export async function getScanById(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
+  const existing = await Scan.findOne({ scanId: req.params.scanId }).select("userId").lean();
+  if (!existing || (existing.userId ?? null) !== userId) {
+    throw new AppError("Scan record not found", 404);
+  }
   const payload = await getScanPayloadById(req.params.scanId);
   if (!payload) {
     throw new AppError("Scan record not found", 404);
@@ -190,7 +202,12 @@ export async function getScanById(req, res) {
 }
 
 export async function deleteScanById(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
   const { scanId } = req.params;
+  const existing = await Scan.findOne({ scanId }).select("userId").lean();
+  if (existing && (existing.userId ?? null) !== userId) {
+    throw new AppError("Scan record not found", 404);
+  }
   await Promise.all([
     Scan.deleteOne({ scanId }),
     DuplicateGroup.deleteMany({ scanId }),

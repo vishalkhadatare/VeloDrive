@@ -120,7 +120,7 @@ export async function pruneDeletedPathsFromMongo(deletedPaths) {
  * Safely deletes validated user files (Windows Recycle Bin by default, or permanent unlink)
  * and records cleanup telemetry in MongoDB.
  */
-export async function deleteFiles({ paths = [], permanent = false, source = "manual", recordDb = true }) {
+export async function deleteFiles({ paths = [], permanent = false, source = "manual", recordDb = true, userId = null }) {
   const results = new Array(paths.length);
   const validItems = [];
   let succeededCount = 0;
@@ -207,6 +207,7 @@ export async function deleteFiles({ paths = [], permanent = false, source = "man
     if (succeededCount > 0 || failedCount > 0) {
       try {
         await CleanupHistory.create({
+          userId: userId || null,
           executedAt: Math.floor(Date.now() / 1000),
           source,
           permanent: Boolean(permanent),

@@ -670,11 +670,12 @@ export async function runScan({
 /**
  * Persists a completed ScanResultPayload into MongoDB collections cleanly.
  */
-export async function saveScanResultToMongo(payload) {
+export async function saveScanResultToMongo(payload, userId = null) {
   const s = payload.summary;
   const writes = [
     Scan.create({
       ...s,
+      userId: userId || null,
       categories: payload.categories,
       largestFolders: payload.largestFolders,
       driveStats: payload.driveStats || [],

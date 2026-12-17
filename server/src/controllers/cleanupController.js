@@ -2,8 +2,10 @@ import { deleteFiles } from "../engine/deleter.js";
 import { CleanupHistory } from "../models/CleanupHistory.js";
 import { Setting } from "../models/Setting.js";
 import { AppError } from "../middleware/errorHandler.js";
+import { readBearerPayload } from "../utils/authToken.js";
 
 export async function deleteFilesHandler(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
   const payload = req.body?.request || req.body;
   if (!payload || !Array.isArray(payload.paths) || payload.paths.length === 0) {
     throw new AppError("A non-empty 'paths' array is required for deletion.", 400);
@@ -13,12 +15,13 @@ export async function deleteFilesHandler(req, res) {
   const permanent = Boolean(payload.permanent);
   const source = String(payload.source || "manual");
 
-  const result = await deleteFiles({ paths, permanent, source, recordDb: true });
+  const result = await deleteFiles({ paths, permanent, source, recordDb: true, userId });
   res.json(result);
 }
 
-export async function getCleanupHistoryHandler(_req, res) {
-  const rows = await CleanupHistory.find({})
+export async function getCleanupHistoryHandler(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
+  const rows = await CleanupHistory.find({ userId })
     .sort({ executedAt: -1 })
     .limit(100)
     .lean();

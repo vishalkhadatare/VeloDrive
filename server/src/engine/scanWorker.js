@@ -12,7 +12,7 @@ parentPort?.on("message", (msg) => {
 });
 
 async function main() {
-  const { scanId, mode, config, partialThreshold, mongoUri } = workerData;
+  const { scanId, userId = null, mode, config, partialThreshold, mongoUri } = workerData;
   try {
     if (mongoUri) {
       await connectDB(mongoUri);
@@ -31,7 +31,7 @@ async function main() {
     });
 
     if (result.summary.status !== "cancelled" && mongoUri) {
-      await saveScanResultToMongo(result);
+      await saveScanResultToMongo(result, userId);
     }
 
     parentPort?.postMessage({

@@ -157,6 +157,10 @@ export function App() {
       unlistenProgress = u1;
 
       const u2 = await api.onScanComplete((result) => {
+        const st = useStorageStore.getState();
+        if (st.activeScanId && st.activeScanId !== result.summary.scanId) {
+          return;
+        }
         if (
           result.summary.status === "cancelled" ||
           cancelledScanIds.has(result.summary.scanId)

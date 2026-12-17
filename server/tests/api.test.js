@@ -323,4 +323,145 @@ describe("VeloDrive MERN Backend API & Filesystem Engine", () => {
       .send({ path: `${sandboxDir}\\..\\bad.txt` })
       .expect(400);
   });
+
+  it("isolates scan history and cleanup history strictly per authenticated account", async () => {
+    const userADir = path.join(sandboxDir, "acct_a");
+    const userBDir = path.join(sandboxDir, "acct_b");
+    fs.mkdirSync(userADir, { recursive: true });
+    fs.mkdirSync(userBDir, { recursive: true });
+    const fileA = path.join(userADir, "alpha.txt");
+    const fileB1 = path.join(userBDir, "beta1.txt");
+    const fileB2 = path.join(userBDir, "beta2.txt");
+    fs.writeFileSync(fileA, "user A content");
+    fs.writeFileSync(fileB1, "user B content 1");
+    fs.writeFileSync(fileB2, "user B content 2");
+
+    const signupA = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        fullName: "Account Alpha",
+        username: "acct_alpha_iso",
+        email: "alpha.iso@example.com",
+        password: "password123",
+      })
+      .expect(201);
+    const tokenA = signupA.body.token;
+
+    const signupB = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        fullName: "Account Beta",
+        username: "acct_beta_iso",
+        email: "beta.iso@example.com",
+        password: "password123",
+      })
+      .expect(201);
+    const tokenB = signupB.body.token;
+
+    const scanARes = await request(app)
+      .post("/api/scans/quick")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({
+        config: {
+          targets: [userADir],
+          exclusions: [],
+          maxConcurrency: 2,
+          largeFileThresholdBytes: 1024 * 1024,
+          minDuplicateSizeBytes: 1024,
+        },
+      })
+      .expect(202);
+    const scanIdA = scanARes.body.scanId;
+
+    const scanBRes = await request(app)
+      .post("/api/scans/quick")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .send({
+        config: {
+          targets: [userBDir],
+          exclusions: [],
+          maxConcurrency: 2,
+          largeFileThresholdBytes: 1024 * 1024,
+          minDuplicateSizeBytes: 1024,
+        },
+      })
+      .expect(202);
+    const scanIdB = scanBRes.body.scanId;
+
+    const waitUntilDone = async (scanId, token) => {
+      for (let i = 0; i < 40; i++) {
+        const res = await request(app)
+          .get(`/api/scans/${scanId}`)
+          .set("Authorization", `Bearer ${token}`);
+        if (res.status === 200 && res.body?.summary?.status === "completed") {
+          return res.body;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return null;
+    };
+
+    const payloadA = await waitUntilDone(scanIdA, tokenA);
+    const payloadB = await waitUntilDone(scanIdB, tokenB);
+    expect(payloadA).toBeTruthy();
+    expect(payloadB).toBeTruthy();
+
+    await request(app)
+      .post("/api/files/delete")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ paths: [fileA], permanent: true, source: "iso-test-a" })
+      .expect(200);
+
+    await request(app)
+      .post("/api/files/delete")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .send({ paths: [fileB1], permanent: true, source: "iso-test-b" })
+      .expect(200);
+
+    const histA = await request(app)
+      .get("/api/scans")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .expect(200);
+    expect(histA.body.map((s) => s.scanId)).toEqual([scanIdA]);
+
+    const histB = await request(app)
+      .get("/api/scans")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .expect(200);
+    expect(histB.body.map((s) => s.scanId)).toEqual([scanIdB]);
+
+    const cleanHistA = await request(app)
+      .get("/api/cleanup-history")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .expect(200);
+    expect(cleanHistA.body.length).toBe(1);
+    expect(cleanHistA.body[0].source).toBe("iso-test-a");
+
+    const cleanHistB = await request(app)
+      .get("/api/cleanup-history")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .expect(200);
+    expect(cleanHistB.body.length).toBe(1);
+    expect(cleanHistB.body[0].source).toBe("iso-test-b");
+
+    // Cross-account snapshot access and deletion must be blocked (404)
+    await request(app)
+      .get(`/api/scans/${scanIdA}`)
+      .set("Authorization", `Bearer ${tokenB}`)
+      .expect(404);
+    await request(app)
+      .delete(`/api/scans/${scanIdA}`)
+      .set("Authorization", `Bearer ${tokenB}`)
+      .expect(404);
+
+    // Owner deletion still succeeds cleanly
+    await request(app)
+      .delete(`/api/scans/${scanIdA}`)
+      .set("Authorization", `Bearer ${tokenA}`)
+      .expect(200);
+    await request(app)
+      .delete(`/api/scans/${scanIdB}`)
+      .set("Authorization", `Bearer ${tokenB}`)
+      .expect(200);
+  });
 });

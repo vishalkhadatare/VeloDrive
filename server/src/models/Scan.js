@@ -45,6 +45,7 @@ const ScanErrorSchema = new mongoose.Schema(
 const ScanSchema = new mongoose.Schema(
   {
     scanId: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, default: null, index: true },
     mode: { type: String, enum: ["quick", "deep", "custom"], required: true },
     startedAt: { type: Number, required: true },
     finishedAt: { type: Number, required: true, index: true },
