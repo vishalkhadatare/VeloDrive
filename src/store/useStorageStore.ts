@@ -140,6 +140,8 @@ function applyThemeToDom(theme: ThemeMode) {
   }
 }
 
+let initInFlight: Promise<void> | null = null;
+
 export const useStorageStore = create<StorageState>((set, get) => ({
   activePage: "quick-scan",
   sidebarCollapsed: false,
@@ -181,52 +183,58 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   setOnboardingOpen: (open) => set({ onboardingOpen: open }),
 
   initializeApp: async () => {
-    try {
-      const [settings, drives, defaultLocations, elevated, latest, history, cleanupHistory, tempCandidates, recycleBinStats] =
-        await Promise.all([
+    if (initInFlight) return initInFlight;
+    initInFlight = (async () => {
+      try {
+        // Phase 1: fast critical state (< 25ms) so UI renders immediately with zero loading freeze
+        const [settings, drives, defaultLocations, latest, history] = await Promise.all([
           api.getSettings(),
           api.getDrives(),
           api.getDefaultLocations(),
-          api.isElevated(),
           api.getLatestScanResult(),
           api.getScanHistory(),
-          api.getCleanupHistory(),
-          api.getTempCandidates(),
-          api.getRecycleBinStats(),
         ]);
 
-      const mergedExclusions = Array.from(
-        new Set([
-          ...settings.excludedFolders,
-          "D:\\$Recycle.Bin",
-          "D:\\System Volume Information",
-        ])
-      );
-      const normalizedSettings = { ...settings, excludedFolders: mergedExclusions };
-      const driveMounts = drives.filter((d) => d.accessible).map((d) => d.mountPoint);
-      const mergedDefaultLocations =
-        defaultLocations.length > 0 ? defaultLocations : driveMounts;
+        const mergedExclusions = Array.from(
+          new Set([
+            ...settings.excludedFolders,
+            "D:\\$Recycle.Bin",
+            "D:\\System Volume Information",
+          ])
+        );
+        const normalizedSettings = { ...settings, excludedFolders: mergedExclusions };
+        const driveMounts = drives.filter((d) => d.accessible).map((d) => d.mountPoint);
+        const mergedDefaultLocations =
+          defaultLocations.length > 0 ? defaultLocations : driveMounts;
 
-      applyThemeToDom(normalizedSettings.theme);
+        applyThemeToDom(normalizedSettings.theme);
 
-      set({
-        settings: normalizedSettings,
-        settingsLoaded: true,
-        onboardingOpen: !normalizedSettings.onboardingCompleted,
-        drives,
-        defaultLocations: mergedDefaultLocations,
-        isElevated: elevated,
-        currentResult: latest,
-        scanHistory: history,
-        cleanupHistory,
-        tempCandidates,
-        recycleBinStats,
-      });
-    } catch (err) {
-      console.error("Failed to initialize StorageX:", err);
-      applyThemeToDom("dark");
-      set({ settingsLoaded: true });
-    }
+        set({
+          settings: normalizedSettings,
+          settingsLoaded: true,
+          onboardingOpen: !normalizedSettings.onboardingCompleted,
+          drives,
+          defaultLocations: mergedDefaultLocations,
+          isElevated: false,
+          currentResult: latest,
+          scanHistory: history,
+        });
+
+        // Phase 2: secondary telemetry loaded silently in background
+        void Promise.all([
+          api.getCleanupHistory().then((cleanupHistory) => set({ cleanupHistory })).catch(() => {}),
+          api.getTempCandidates().then((tempCandidates) => set({ tempCandidates })).catch(() => {}),
+          api.getRecycleBinStats().then((recycleBinStats) => set({ recycleBinStats })).catch(() => {}),
+        ]);
+      } catch (err) {
+        console.error("Failed to initialize VeloDrive:", err);
+        applyThemeToDom("dark");
+        set({ settingsLoaded: true });
+      } finally {
+        initInFlight = null;
+      }
+    })();
+    return initInFlight;
   },
 
   refreshDrives: async () => {

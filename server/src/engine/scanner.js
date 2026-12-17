@@ -56,6 +56,7 @@ const QUICK_SKIP_NAMES = new Set([
   "code cache",
   "gpucache",
   "cacheddata",
+  "target-storagex",
 ]);
 
 export function isQuickSkipDir(dirPath) {
@@ -63,12 +64,11 @@ export function isQuickSkipDir(dirPath) {
   if (QUICK_SKIP_NAMES.has(name)) return true;
   const norm = dirPath.replace(/\//g, "\\").toLowerCase();
   return (
-    norm.includes("\\appdata\\local\\packages") ||
-    norm.includes("\\appdata\\local\\microsoft") ||
-    norm.includes("\\appdata\\local\\google") ||
-    norm.includes("\\appdata\\local\\chromium") ||
-    norm.includes("\\appdata\\local\\jetbrains") ||
-    norm.includes("\\appdata\\local\\temp") ||
+    norm.includes("\\appdata\\local") ||
+    norm.includes("\\appdata\\locallow") ||
+    norm.includes("\\appdata\\roaming\\code") ||
+    norm.includes("\\appdata\\roaming\\discord") ||
+    norm.includes("\\appdata\\roaming\\microsoft") ||
     norm.endsWith("\\pub\\cache")
   );
 }
@@ -253,7 +253,7 @@ export async function runScan({
 
   const maybeEmitProgress = () => {
     const now = Date.now();
-    if (now - lastEmitMs < 75 || control.cancelled) return;
+    if (now - lastEmitMs < 150 || control.cancelled) return;
     lastEmitMs = now;
     const elapsedSec = Math.max(0.05, (now - startMs) / 1000);
     const pending = queue.length + inFlight;
@@ -305,9 +305,9 @@ export async function runScan({
       }
     }
 
-    let dirHandle;
+    let entries;
     try {
-      dirHandle = await fs.promises.opendir(dirPath, { bufferSize: 128 });
+      entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
     } catch (err) {
       const isPerm = err.code === "EACCES" || err.code === "EPERM";
       if (isPerm) permErrors++;
@@ -325,88 +325,103 @@ export async function runScan({
     let dirFileCount = 0;
     let subCount = 0;
     const subdirs = [];
+    const fileCandidates = [];
 
-    try {
-      for await (const entry of dirHandle) {
-        while (control.paused && !control.cancelled) {
-          maybeEmitProgress();
-          await sleep(75);
+    for (const entry of entries) {
+      if (control.cancelled) break;
+      if (entry.isSymbolicLink()) {
+        skippedFiles++;
+        continue;
+      }
+
+      const fullPath = path.join(dirPath, entry.name);
+      if (entry.isDirectory()) {
+        if (!isExcludedNormalized(fullPath, normExclusions) && !(isQuick && isQuickSkipDir(fullPath))) {
+          subdirs.push(fullPath);
+          subCount++;
+        } else {
+          skippedFiles++;
         }
-        if (control.cancelled) break;
+      } else if (entry.isFile()) {
+        const dotIdx = entry.name.lastIndexOf(".");
+        const ext = dotIdx > 0 ? entry.name.slice(dotIdx + 1).toLowerCase() : "";
+        const category = classifyCategory(ext, fullPath.toLowerCase());
+        if (filterByCat && !allowedCats.has(category)) {
+          skippedFiles++;
+          continue;
+        }
+        fileCandidates.push({ name: entry.name, fullPath, ext, category });
+      }
+    }
 
-        if (entry.isSymbolicLink()) {
+    // Batch file lstat calls concurrently in chunks of 32 instead of sequential awaits
+    for (let i = 0; i < fileCandidates.length; i += 32) {
+      while (control.paused && !control.cancelled) {
+        maybeEmitProgress();
+        await sleep(75);
+      }
+      if (control.cancelled) break;
+
+      const chunk = fileCandidates.slice(i, i + 32);
+      const stats = await Promise.all(
+        chunk.map((item) =>
+          fs.promises
+            .lstat(item.fullPath)
+            .then((st) => ({ ok: true, st, item }))
+            .catch((err) => ({ ok: false, err, item }))
+        )
+      );
+
+      for (const res of stats) {
+        if (!res.ok) {
+          const isPerm = res.err.code === "EACCES" || res.err.code === "EPERM";
+          if (isPerm) permErrors++;
+          if (errors.length < 1000) {
+            errors.push({
+              path: res.item.fullPath,
+              reason: res.err.message,
+              isPermissionError: isPerm,
+            });
+          }
+          continue;
+        }
+
+        const st = res.st;
+        if (st.isSymbolicLink()) {
+          skippedFiles++;
+          continue;
+        }
+        const sizeBytes = st.size;
+        if (sizeBytes < minFileSize) {
           skippedFiles++;
           continue;
         }
 
-        const fullPath = path.join(dirPath, entry.name);
-        if (entry.isDirectory()) {
-          if (!isExcludedNormalized(fullPath, normExclusions) && !(isQuick && isQuickSkipDir(fullPath))) {
-            subdirs.push(fullPath);
-            subCount++;
-          } else {
-            skippedFiles++;
-          }
-        } else if (entry.isFile()) {
-          try {
-            const st = await fs.promises.lstat(fullPath);
-            if (st.isSymbolicLink()) {
-              skippedFiles++;
-              continue;
-            }
-            const sizeBytes = st.size;
-            if (sizeBytes < minFileSize) {
-              skippedFiles++;
-              continue;
-            }
+        const modifiedAt = Math.floor(st.mtimeMs / 1000);
+        const accessedAt = st.atimeMs > 0 ? Math.floor(st.atimeMs / 1000) : null;
+        const accessReliable = Boolean(accessedAt && accessedAt > 0 && accessedAt >= modifiedAt);
 
-            const dotIdx = entry.name.lastIndexOf(".");
-            const ext = dotIdx > 0 ? entry.name.slice(dotIdx + 1).toLowerCase() : "";
-            const category = classifyCategory(ext, fullPath.toLowerCase());
+        dirBytes += sizeBytes;
+        dirFileCount++;
+        bytesAnalyzed += sizeBytes;
+        filesScanned++;
+        currentFile = res.item.name;
 
-            if (filterByCat && !allowedCats.has(category)) {
-              skippedFiles++;
-              continue;
-            }
-
-            const modifiedAt = Math.floor(st.mtimeMs / 1000);
-            const accessedAt = st.atimeMs > 0 ? Math.floor(st.atimeMs / 1000) : null;
-            const accessReliable = Boolean(accessedAt && accessedAt > 0 && accessedAt >= modifiedAt);
-
-            dirBytes += sizeBytes;
-            dirFileCount++;
-            bytesAnalyzed += sizeBytes;
-            filesScanned++;
-            currentFile = entry.name;
-
-            allFiles.push({
-              path: fullPath,
-              name: entry.name,
-              parentDir: dirPath,
-              extension: ext,
-              category,
-              sizeBytes,
-              modifiedAt,
-              accessedAt,
-              accessReliable,
-              isProtected: isProtectedPath(fullPath),
-              hash: null,
-            });
-          } catch (err) {
-            const isPerm = err.code === "EACCES" || err.code === "EPERM";
-            if (isPerm) permErrors++;
-            if (errors.length < 1000) {
-              errors.push({
-                path: fullPath,
-                reason: err.message,
-                isPermissionError: isPerm,
-              });
-            }
-          }
-        }
+        allFiles.push({
+          path: res.item.fullPath,
+          name: res.item.name,
+          parentDir: dirPath,
+          extension: res.item.ext,
+          category: res.item.category,
+          sizeBytes,
+          modifiedAt,
+          accessedAt,
+          accessReliable,
+          isProtected: isProtectedPath(res.item.fullPath),
+          hash: null,
+        });
       }
-    } catch {
-      // ignore mid-stream opendir error
+      maybeEmitProgress();
     }
 
     foldersScanned++;

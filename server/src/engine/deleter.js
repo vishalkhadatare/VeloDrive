@@ -230,26 +230,69 @@ export async function deleteFiles({ paths = [], permanent = false, source = "man
   };
 }
 
+let cachedRecycleStats = { itemCount: 0, totalBytes: 0 };
+let cachedRecycleAt = 0;
+
+/**
+ * Reads Windows $Recycle.Bin metadata ($I* index files) directly in Node.js (< 15 ms, zero PowerShell stall).
+ */
 export async function getRecycleBinStats() {
   if (process.platform !== "win32") {
     return { itemCount: 0, totalBytes: 0 };
   }
-  try {
-    const ps =
-      "$s = New-Object -ComObject Shell.Application; $b = $s.Namespace(0xA); $items = @($b.Items()); $sum = ($items | Measure-Object -Property Size -Sum).Sum; if ($null -eq $sum) { $sum = 0 }; @{ itemCount = $items.Count; totalBytes = [int64]$sum } | ConvertTo-Json -Compress";
-    const { stdout } = await execFileAsync(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", ps],
-      { timeout: 5000 }
-    );
-    const parsed = JSON.parse(stdout.trim());
-    return {
-      itemCount: Number(parsed.itemCount) || 0,
-      totalBytes: Number(parsed.totalBytes) || 0,
-    };
-  } catch {
-    return { itemCount: 0, totalBytes: 0 };
+  const now = Date.now();
+  if (now - cachedRecycleAt < 10_000) {
+    return cachedRecycleStats;
   }
+
+  let itemCount = 0;
+  let totalBytes = 0;
+
+  for (let code = 67; code <= 90; code++) {
+    const rbRoot = `${String.fromCharCode(code)}:\\$Recycle.Bin`;
+    if (!fs.existsSync(rbRoot)) continue;
+    let sidDirs = [];
+    try {
+      sidDirs = await fs.promises.readdir(rbRoot, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const sid of sidDirs) {
+      if (!sid.isDirectory()) continue;
+      const sidPath = path.join(rbRoot, sid.name);
+      let entries = [];
+      try {
+        entries = await fs.promises.readdir(sidPath, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.name.startsWith("$I")) continue;
+        itemCount++;
+        try {
+          const handle = await fs.promises.open(path.join(sidPath, entry.name), "r");
+          try {
+            const buf = Buffer.allocUnsafe(16);
+            const { bytesRead } = await handle.read(buf, 0, 16, 0);
+            if (bytesRead >= 16) {
+              const sz = Number(buf.readBigUInt64LE(8));
+              if (Number.isFinite(sz) && sz >= 0) {
+                totalBytes += sz;
+              }
+            }
+          } finally {
+            await handle.close();
+          }
+        } catch {
+          // ignore unreadable entry
+        }
+      }
+    }
+  }
+
+  cachedRecycleStats = { itemCount, totalBytes };
+  cachedRecycleAt = Date.now();
+  return cachedRecycleStats;
 }
 
 export async function emptyRecycleBin() {

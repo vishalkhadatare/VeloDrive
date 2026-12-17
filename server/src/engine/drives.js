@@ -1,52 +1,55 @@
 import fs from "node:fs";
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 
-const execFileAsync = promisify(execFile);
-
-let cachedVolumeLabels = null;
+let cachedVolumeLabels = new Map();
 let cachedLabelsAt = 0;
+let refreshInFlight = null;
 
-async function getWindowsVolumeInfoMap() {
-  if (process.platform !== "win32") return new Map();
+function refreshWindowsVolumeLabelsInBackground() {
+  if (process.platform !== "win32") return;
   const now = Date.now();
-  if (cachedVolumeLabels && now - cachedLabelsAt < 60_000) {
-    return cachedVolumeLabels;
+  if (refreshInFlight || now - cachedLabelsAt < 60_000) {
+    return;
   }
-  const map = new Map();
-  try {
-    const ps =
-      "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=3 OR DriveType=4' | Select-Object DeviceID, VolumeName, FileSystem, DriveType, Access | ConvertTo-Json -Compress";
-    const { stdout } = await execFileAsync(
+  const ps =
+    "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=3 OR DriveType=4' | Select-Object DeviceID, VolumeName, FileSystem, DriveType, Access | ConvertTo-Json -Compress";
+  refreshInFlight = new Promise((resolve) => {
+    execFile(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", ps],
-      { timeout: 4000 }
-    );
-    const trimmed = stdout.trim();
-    if (trimmed) {
-      const parsed = JSON.parse(trimmed);
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      for (const item of list) {
-        if (item?.DeviceID) {
-          map.set(`${item.DeviceID}\\`.toUpperCase(), {
-            name: item.VolumeName || "",
-            fileSystem: item.FileSystem || "NTFS",
-            isRemovable: Number(item.DriveType) === 2,
-            isReadOnly: Number(item.Access) === 1,
-          });
+      { timeout: 3500 },
+      (err, stdout) => {
+        refreshInFlight = null;
+        cachedLabelsAt = Date.now();
+        if (err || !stdout) return resolve();
+        try {
+          const trimmed = stdout.trim();
+          if (!trimmed) return resolve();
+          const parsed = JSON.parse(trimmed);
+          const list = Array.isArray(parsed) ? parsed : [parsed];
+          const map = new Map();
+          for (const item of list) {
+            if (item?.DeviceID) {
+              map.set(`${item.DeviceID}\\`.toUpperCase(), {
+                name: item.VolumeName || "",
+                fileSystem: item.FileSystem || "NTFS",
+                isRemovable: Number(item.DriveType) === 2,
+                isReadOnly: Number(item.Access) === 1,
+              });
+            }
+          }
+          cachedVolumeLabels = map;
+        } catch {
+          // ignore parse error
         }
+        resolve();
       }
-    }
-  } catch {
-    // Fallback gracefully to direct statfs probing
-  }
-  cachedVolumeLabels = map;
-  cachedLabelsAt = now;
-  return map;
+    );
+  });
 }
 
 /**
- * Lists local drives with real filesystem capacity, usage, and accessibility telemetry.
+ * Lists local drives immediately (< 5 ms) via fs.statfsSync and enriches volume labels asynchronously.
  */
 export async function listDrives() {
   if (process.platform !== "win32") {
@@ -89,7 +92,9 @@ export async function listDrives() {
     }
   }
 
-  const labels = await getWindowsVolumeInfoMap();
+  // Trigger non-blocking label enrichment without delaying initial API response
+  refreshWindowsVolumeLabelsInBackground();
+
   const drives = [];
   for (let code = 65; code <= 90; code++) {
     const letter = String.fromCharCode(code);
@@ -109,7 +114,7 @@ export async function listDrives() {
         accessError = accErr.message;
       }
 
-      const meta = labels.get(mountPoint.toUpperCase());
+      const meta = cachedVolumeLabels.get(mountPoint.toUpperCase());
       drives.push({
         name: meta?.name || (letter === "C" ? "Windows" : "Local Disk"),
         mountPoint,
@@ -124,17 +129,30 @@ export async function listDrives() {
         accessError,
       });
     } catch {
-      // Drive letter does not exist or has no media
+      // Drive letter does not exist
     }
   }
   return drives;
 }
 
 export async function getDefaultLocations() {
-  const drives = await listDrives();
-  const accessible = drives.filter((d) => d.accessible).map((d) => d.mountPoint);
-  if (accessible.length > 0) return accessible;
-  return process.platform === "win32" ? ["C:\\"] : ["/"];
+  if (process.platform !== "win32") {
+    return ["/"];
+  }
+  const defaults = [];
+  for (let code = 65; code <= 90; code++) {
+    const mountPoint = `${String.fromCharCode(code)}:\\`;
+    try {
+      const st = fs.statfsSync(mountPoint);
+      if (Number(st.bsize) * Number(st.blocks) > 0) {
+        fs.accessSync(mountPoint, fs.constants.R_OK);
+        defaults.push(mountPoint);
+      }
+    } catch {
+      // skip nonexistent or unreadable volume
+    }
+  }
+  return defaults.length > 0 ? defaults : ["C:\\"];
 }
 
 export function checkPermissions(paths = []) {

@@ -1,3 +1,4 @@
+process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "16";
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";

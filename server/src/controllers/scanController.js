@@ -1,12 +1,8 @@
 import { EventEmitter } from "node:events";
+import { Worker } from "node:worker_threads";
+import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
-import {
-  getScanPayloadById,
-  quickToCustom,
-  runScan,
-  saveScanResultToMongo,
-  ScanControl,
-} from "../engine/scanner.js";
+import { getScanPayloadById, quickToCustom } from "../engine/scanner.js";
 import { DuplicateGroup } from "../models/DuplicateGroup.js";
 import { Scan } from "../models/Scan.js";
 import { ScanFile } from "../models/ScanFile.js";
@@ -17,6 +13,16 @@ const scanEvents = new EventEmitter();
 scanEvents.setMaxListeners(50);
 
 const activeScans = new Map();
+const WORKER_URL = new URL("../engine/scanWorker.js", import.meta.url);
+
+function getActiveMongoUri() {
+  if (mongoose.connection.readyState === 1 && mongoose.connection.name) {
+    const host = mongoose.connection.host || "127.0.0.1";
+    const port = mongoose.connection.port || 27017;
+    return `mongodb://${host}:${port}/${mongoose.connection.name}`;
+  }
+  return process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/velodrive";
+}
 
 function normalizeScanConfig(body) {
   const cfg = body?.config || body;
@@ -37,58 +43,51 @@ function normalizeScanConfig(body) {
 
 async function spawnBackgroundScan(mode, rawConfig) {
   const scanId = uuidv4();
-  const control = new ScanControl();
-  activeScans.set(scanId, control);
-
   const settings = await Setting.getOrCreateDefaults().catch(() => ({
     hashPartialThresholdBytes: 16384,
   }));
   const partialThreshold = settings.hashPartialThresholdBytes || 16384;
+  const mongoUri = getActiveMongoUri();
 
-  // Execute asynchronously so HTTP response returns scanId immediately
-  setImmediate(async () => {
-    try {
-      const result = await runScan({
-        scanId,
-        mode,
-        config: rawConfig,
-        partialThreshold,
-        control,
-        useCache: true,
-        onProgress: (ev) => {
-          scanEvents.emit("scan-progress", ev);
-        },
-      });
+  // Offload traversal + hashing to dedicated Worker Thread so Express HTTP/SSE never stalls
+  const worker = new Worker(WORKER_URL, {
+    workerData: {
+      scanId,
+      mode,
+      config: rawConfig,
+      partialThreshold,
+      mongoUri,
+    },
+  });
 
-      if (result.summary.status !== "cancelled") {
-        await saveScanResultToMongo(result);
-      }
+  activeScans.set(scanId, {
+    pause: () => worker.postMessage({ type: "pause" }),
+    resume: () => worker.postMessage({ type: "resume" }),
+    cancel: () => worker.postMessage({ type: "cancel" }),
+  });
 
-      scanEvents.emit("scan-progress", {
-        scanId,
-        status: result.summary.status,
-        phase: result.summary.status === "cancelled" ? "Cancelled" : "Completed",
-        progressPercent: result.summary.status === "cancelled" ? 0 : 100,
-        filesScanned: result.summary.filesScanned,
-        foldersScanned: result.summary.foldersScanned,
-        bytesAnalyzed: result.summary.totalBytesAnalyzed,
-        currentFolder: "",
-        currentFile: "",
-        speedFilesPerSec: 0,
-        etaSeconds: 0,
-        permissionErrors: result.summary.permissionErrorsCount,
-        skippedFiles: result.summary.skippedFilesCount,
-      });
-
-      scanEvents.emit("scan-complete", result);
-    } catch (err) {
-      scanEvents.emit("scan-failed", {
-        scanId,
-        error: err?.message || "Filesystem scan failed",
-      });
-    } finally {
+  worker.on("message", (msg) => {
+    if (msg?.type === "progress") {
+      scanEvents.emit("scan-progress", msg.payload);
+    } else if (msg?.type === "complete") {
+      scanEvents.emit("scan-complete", msg.payload);
+      activeScans.delete(scanId);
+    } else if (msg?.type === "failed") {
+      scanEvents.emit("scan-failed", msg.payload);
       activeScans.delete(scanId);
     }
+  });
+
+  worker.on("error", (err) => {
+    scanEvents.emit("scan-failed", {
+      scanId,
+      error: err?.message || "Filesystem scan worker error",
+    });
+    activeScans.delete(scanId);
+  });
+
+  worker.on("exit", () => {
+    activeScans.delete(scanId);
   });
 
   return scanId;
@@ -134,6 +133,7 @@ export function streamScanEvents(req, res) {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
 
   const sendEvent = (eventName, payload) => {
