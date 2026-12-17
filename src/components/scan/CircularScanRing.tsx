@@ -64,13 +64,6 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
         ? "vd-halo-warning"
         : "vd-halo-scanning";
 
-  const pillDotClass =
-    mood === "healthy"
-      ? "aurora-healthy"
-      : mood === "warning"
-        ? "aurora-warning"
-        : "aurora-4color";
-
   const percent = isScanning
     ? Math.max(0, Math.min(100, Math.round(scanProgress?.progressPercent ?? 0)))
     : hasCompleted
@@ -101,31 +94,7 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
     <div className={`${shellClass} rounded-3xl p-[1px] transition-all duration-500`}>
       <Card className="rounded-[23px] border-0 bg-bg-card px-6 py-8 sm:px-8">
         <div className="flex flex-col items-center justify-center text-center space-y-5">
-          {/* Top Status Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-secondary/85 px-3.5 py-1 text-[11px] font-medium text-text-secondary">
-            <span
-              className={`h-2 w-2 rounded-full ${pillDotClass} ${
-                isScanning && !isPaused ? "animate-pulse" : ""
-              }`}
-            />
-            <span>
-              {isScanning
-                ? isPaused
-                  ? "Scan Paused"
-                  : scanProgress?.phase || "Scanning Drives"
-                : hasCompleted
-                  ? hasWarningClutter
-                    ? "Clutter Identified · Cleanup Recommended"
-                    : "Drives Healthy · Scan Complete"
-                  : `Quick Scan · ${
-                      drives.length > 0
-                        ? drives.map((d) => d.mountPoint.replace("\\", "")).join(" & ")
-                        : "Local Drives"
-                    }`}
-            </span>
-          </div>
-
-          {/* Precision 10px Multi-Color Shifting SVG Ring + 12% Ambient Halo */}
+          {/* Precision 10px Multi-Color Shifting SVG Ring + Ambient Halo */}
           <div className="relative flex items-center justify-center">
             <div
               className={`${haloClass} pointer-events-none absolute -inset-6 rounded-full transition-opacity duration-500`}

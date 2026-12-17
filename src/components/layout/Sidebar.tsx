@@ -54,7 +54,6 @@ export function Sidebar() {
     setAboutOpen,
     selectedForDeletion,
     user,
-    openAuthModal,
   } = useStorageStore();
 
   const selectedCount = Object.keys(selectedForDeletion).length;
@@ -164,27 +163,27 @@ export function Sidebar() {
 
       {/* Bottom Sidebar with generous padding */}
       <div className="shrink-0 border-t border-border-divider px-2.5 pt-2.5 pb-4 space-y-0.5">
-        <SimpleTooltip
-          content={user ? `${user.fullName} (@${user.username})` : "Sign In / Sign Up"}
-          side="right"
-          disabled={!sidebarCollapsed}
-        >
-          <button
-            type="button"
-            onClick={() => (user ? setActivePage("profile") : openAuthModal("signin"))}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-full px-3.5 py-1.5 text-xs text-text-primary hover:bg-bg-hover transition-colors",
-              sidebarCollapsed && "justify-center px-0 h-8 w-8 mx-auto"
-            )}
+        {user && (
+          <SimpleTooltip
+            content={`${user.fullName} (@${user.username})`}
+            side="right"
+            disabled={!sidebarCollapsed}
           >
-            <User className="h-4 w-4 shrink-0 stroke-[1.75]" />
-            {!sidebarCollapsed && (
-              <span className="truncate font-medium">
-                {user ? user.fullName : "Sign In / Sign Up"}
-              </span>
-            )}
-          </button>
-        </SimpleTooltip>
+            <button
+              type="button"
+              onClick={() => setActivePage("profile")}
+              className={cn(
+                "flex w-full items-center gap-3 rounded-full px-3.5 py-1.5 text-xs text-text-primary hover:bg-bg-hover transition-colors",
+                sidebarCollapsed && "justify-center px-0 h-8 w-8 mx-auto"
+              )}
+            >
+              <User className="h-4 w-4 shrink-0 stroke-[1.75]" />
+              {!sidebarCollapsed && (
+                <span className="truncate font-medium">{user.fullName}</span>
+              )}
+            </button>
+          </SimpleTooltip>
+        )}
 
         <SimpleTooltip
           content={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}

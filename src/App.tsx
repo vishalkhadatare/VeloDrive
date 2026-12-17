@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import "@/theme/velodrive.css";
-import { LogIn, User } from "lucide-react";
+import { User } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { FolderPickerModal } from "@/components/modals/FolderPickerModal";
@@ -288,7 +288,7 @@ export function App() {
                 </div>
               </div>
 
-              {user ? (
+              {user && (
                 <button
                   type="button"
                   onClick={() => setActivePage("profile")}
@@ -297,34 +297,12 @@ export function App() {
                   <User className="h-3.5 w-3.5" />
                   <span className="max-w-[120px] truncate">{user.fullName}</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("signin")}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-semibold vd-exec-btn transition-opacity hover:opacity-90"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span>Sign In / Sign Up</span>
-                </button>
               )}
             </div>
           </header>
 
           <main className="flex-1 overflow-y-auto px-6 py-6">
             <div className="mx-auto max-w-6xl space-y-5">
-              {!user && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#4285F4]/30 bg-bg-card px-4 py-3 text-xs text-text-primary shadow-sm">
-                  <span>
-                    Sign in or create an account to use VeloDrive — clicking any option opens Sign In / Sign Up.
-                  </span>
-                  <button
-                    type="button"
-                    className="rounded-full px-3 py-1 text-[11px] font-semibold vd-exec-btn"
-                  >
-                    Sign In / Sign Up
-                  </button>
-                </div>
-              )}
               {scanError && (
                 <div className="rounded-lg border border-border bg-bg-secondary px-4 py-3 text-xs text-text-primary">
                   Scan error: {scanError}
