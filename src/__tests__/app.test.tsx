@@ -52,12 +52,14 @@ describe("StorageX store selection", () => {
   });
 
   it("returns to a fresh idle state (currentResult: null) on app reload", async () => {
-    vi.spyOn(api, "getSettings").mockResolvedValue({
-      ...useStorageStore.getState().settings,
-      onboardingCompleted: true,
+    vi.spyOn(api, "getBootstrap").mockResolvedValue({
+      settings: {
+        ...useStorageStore.getState().settings,
+        onboardingCompleted: true,
+      },
+      drives: [],
+      defaultLocations: ["C:\\"],
     });
-    vi.spyOn(api, "getDrives").mockResolvedValue([]);
-    vi.spyOn(api, "getDefaultLocations").mockResolvedValue(["C:\\"]);
     vi.spyOn(api, "getScanHistory").mockResolvedValue([]);
     vi.spyOn(api, "getCleanupHistory").mockResolvedValue([]);
 

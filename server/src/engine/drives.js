@@ -4,6 +4,20 @@ import { execFile } from "node:child_process";
 let cachedVolumeLabels = new Map();
 let cachedLabelsAt = 0;
 let refreshInFlight = null;
+let cachedDrivesList = null;
+let cachedDrivesAt = 0;
+let labelTimerScheduled = false;
+
+function scheduleVolumeLabelEnrichment() {
+  if (process.platform !== "win32" || labelTimerScheduled) return;
+  const now = Date.now();
+  if (refreshInFlight || now - cachedLabelsAt < 60_000) return;
+  labelTimerScheduled = true;
+  setTimeout(() => {
+    labelTimerScheduled = false;
+    refreshWindowsVolumeLabelsInBackground();
+  }, 3000).unref();
+}
 
 function refreshWindowsVolumeLabelsInBackground() {
   if (process.platform !== "win32") return;
@@ -49,16 +63,21 @@ function refreshWindowsVolumeLabelsInBackground() {
 }
 
 /**
- * Lists local drives immediately (< 5 ms) via fs.statfsSync and enriches volume labels asynchronously.
+ * Lists local drives immediately (< 5 ms) via fs.statfsSync with short TTL caching
+ * so page reloads never stall, and enriches volume labels asynchronously after initial paint.
  */
-export async function listDrives() {
+export async function listDrives({ force = false } = {}) {
+  if (!force && cachedDrivesList && Date.now() - cachedDrivesAt < 10_000) {
+    return cachedDrivesList;
+  }
+
   if (process.platform !== "win32") {
     try {
       const st = fs.statfsSync("/");
       const totalBytes = Number(st.bsize) * Number(st.blocks);
       const availableBytes = Number(st.bsize) * Number(st.bavail);
       const usedBytes = Math.max(0, totalBytes - availableBytes);
-      return [
+      cachedDrivesList = [
         {
           name: "Root Volume",
           mountPoint: "/",
@@ -73,6 +92,8 @@ export async function listDrives() {
           accessError: null,
         },
       ];
+      cachedDrivesAt = Date.now();
+      return cachedDrivesList;
     } catch (err) {
       return [
         {
@@ -92,8 +113,8 @@ export async function listDrives() {
     }
   }
 
-  // Trigger non-blocking label enrichment without delaying initial API response
-  refreshWindowsVolumeLabelsInBackground();
+  // Defer PowerShell WMI label lookup until after browser reload settles
+  scheduleVolumeLabelEnrichment();
 
   const drives = [];
   for (let code = 65; code <= 90; code++) {
@@ -132,27 +153,16 @@ export async function listDrives() {
       // Drive letter does not exist
     }
   }
+  cachedDrivesList = drives;
+  cachedDrivesAt = Date.now();
   return drives;
 }
 
 export async function getDefaultLocations() {
-  if (process.platform !== "win32") {
-    return ["/"];
-  }
-  const defaults = [];
-  for (let code = 65; code <= 90; code++) {
-    const mountPoint = `${String.fromCharCode(code)}:\\`;
-    try {
-      const st = fs.statfsSync(mountPoint);
-      if (Number(st.bsize) * Number(st.blocks) > 0) {
-        fs.accessSync(mountPoint, fs.constants.R_OK);
-        defaults.push(mountPoint);
-      }
-    } catch {
-      // skip nonexistent or unreadable volume
-    }
-  }
-  return defaults.length > 0 ? defaults : ["C:\\"];
+  const drives = await listDrives();
+  const defaults = drives.filter((d) => d.accessible).map((d) => d.mountPoint);
+  if (defaults.length > 0) return defaults;
+  return process.platform === "win32" ? ["C:\\"] : ["/"];
 }
 
 export function checkPermissions(paths = []) {

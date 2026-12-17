@@ -133,6 +133,11 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 function applyThemeToDom(theme: ThemeMode) {
   if (typeof document === "undefined") return;
+  try {
+    localStorage.setItem("velodrive-theme", theme);
+  } catch {
+    // ignore storage restriction
+  }
   const root = document.documentElement;
   if (theme === "dark") {
     root.classList.add("dark");
@@ -209,13 +214,8 @@ export const useStorageStore = create<StorageState>((set, get) => ({
     if (initInFlight) return initInFlight;
     initInFlight = (async () => {
       try {
-        // Phase 1: fast critical state (< 25ms) — always start in fresh idle scan state on reload
-        const [settings, drives, defaultLocations, history] = await Promise.all([
-          api.getSettings(),
-          api.getDrives(),
-          api.getDefaultLocations(),
-          api.getScanHistory(),
-        ]);
+        // Single fast bootstrap request (< 15ms) — always start in fresh idle scan state on reload
+        const { settings, drives, defaultLocations } = await api.getBootstrap();
 
         const mergedExclusions = Array.from(
           new Set([
@@ -244,14 +244,20 @@ export const useStorageStore = create<StorageState>((set, get) => ({
           currentResult: null,
           selectedForDeletion: {},
           lastDeletionResult: null,
-          scanHistory: history,
         });
 
-        // Phase 2: lightweight audit history in background
-        void api
-          .getCleanupHistory()
-          .then((cleanupHistory) => set({ cleanupHistory }))
-          .catch(() => {});
+        // Non-blocking background hydration for secondary History / Cleanup tabs
+        setTimeout(() => {
+          void Promise.all([
+            api.getScanHistory().catch(() => null),
+            api.getCleanupHistory().catch(() => null),
+          ]).then(([scanHistory, cleanupHistory]) => {
+            set((state) => ({
+              scanHistory: scanHistory ?? state.scanHistory,
+              cleanupHistory: cleanupHistory ?? state.cleanupHistory,
+            }));
+          });
+        }, 120);
       } catch (err) {
         console.error("Failed to initialize VeloDrive:", err);
         applyThemeToDom("dark");
@@ -266,7 +272,7 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   refreshDrives: async () => {
     set({ drivesLoading: true });
     try {
-      const drives = await api.getDrives();
+      const drives = await api.getDrives(true);
       set({ drives, drivesLoading: false });
     } catch {
       set({ drivesLoading: false });

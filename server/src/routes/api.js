@@ -16,6 +16,7 @@ import {
 import {
   checkPermissionsHandler,
   emptyRecycleBinHandler,
+  getBootstrapHandler,
   getDefaultLocationsHandler,
   getDrivesHandler,
   getFolderContentsHandler,
@@ -37,6 +38,7 @@ const router = Router();
 
 // Health & System
 router.get("/health", getHealth);
+router.get("/bootstrap", asyncHandler(getBootstrapHandler));
 router.get("/drives", asyncHandler(getDrivesHandler));
 router.get("/default-locations", asyncHandler(getDefaultLocationsHandler));
 router.post("/permissions/check", asyncHandler(checkPermissionsHandler));

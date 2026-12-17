@@ -13,6 +13,7 @@ export function QuickScanPage() {
   const {
     drives,
     defaultLocations,
+    settingsLoaded,
     activeScanId,
     requestQuickScanPermission,
     currentResult,
@@ -94,6 +95,12 @@ export function QuickScanPage() {
           </Button>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {!settingsLoaded && allTargets.length === 0 && (
+            <>
+              <div className="h-[60px] animate-pulse rounded-2xl border border-border bg-bg-secondary/70" />
+              <div className="h-[60px] animate-pulse rounded-2xl border border-border bg-bg-secondary/70" />
+            </>
+          )}
           {allTargets.map((loc) => {
             const checked = selectedTargets.includes(loc);
             const matchedDrive = drives.find((d) => d.mountPoint === loc);

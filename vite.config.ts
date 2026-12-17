@@ -10,6 +10,35 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom",
+      "lucide-react",
+      "zustand",
+      "clsx",
+      "tailwind-merge",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-switch",
+      "@radix-ui/react-tooltip",
+    ],
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "zustand"],
+          "vendor-charts": ["recharts"],
+          "vendor-ui": [
+            "lucide-react",
+            "@radix-ui/react-dialog",
+            "@radix-ui/react-switch",
+            "@radix-ui/react-tooltip",
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

@@ -57,7 +57,7 @@ body {
   font-family: "Plus Jakarta Sans", Inter, "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Smooth 4-color gradient strokes & indicator dots */
+/* Smooth 4-color gradient strokes & indicator dots (animate only while actively scanning for 60fps smoothness) */
 .aurora-4color {
   background: conic-gradient(
     from var(--aurora-angle),
@@ -67,6 +67,10 @@ body {
     #34a853 270deg,
     #4285f4 360deg
   );
+}
+
+[data-scanning="true"] .aurora-4color,
+.aurora-animated {
   animation: auroraSpin 9s linear infinite;
 }
 
@@ -78,7 +82,7 @@ body {
   background: linear-gradient(135deg, #fbbc05, #ea4335);
 }
 
-/* Glass shells with ultra-thin animated multi-color perimeter borders */
+/* Glass shells with ultra-thin multi-color perimeter borders */
 .aurora-shell-scanning {
   background: linear-gradient(
     var(--aurora-angle),
@@ -87,8 +91,11 @@ body {
     rgba(251, 188, 5, 0.28),
     rgba(52, 168, 83, 0.36)
   );
-  animation: auroraSpin 10s ease-in-out infinite;
   box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.12);
+}
+
+[data-scanning="true"] .aurora-shell-scanning {
+  animation: auroraSpin 10s ease-in-out infinite;
 }
 
 .aurora-shell-healthy {
@@ -98,7 +105,6 @@ body {
     rgba(66, 133, 244, 0.28),
     rgba(52, 168, 83, 0.32)
   );
-  animation: auroraSpin 12s ease-in-out infinite;
   box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.1);
 }
 
@@ -109,7 +115,6 @@ body {
     rgba(234, 67, 53, 0.28),
     rgba(66, 133, 244, 0.26)
   );
-  animation: auroraSpin 11s ease-in-out infinite;
   box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.12);
 }
 
@@ -121,39 +126,39 @@ body {
     rgba(251, 188, 5, 0.32),
     rgba(52, 168, 83, 0.42)
   );
+}
+
+[data-scanning="true"] .aurora-border-pill {
   animation: auroraSpin 10s linear infinite;
 }
 
-/* Soft low-opacity (12%) ambient halos behind the hero progress gauge */
+/* Soft low-opacity ambient halos (gradient fade only, no expensive runtime blur filter) */
 .vd-halo-scanning {
   background: radial-gradient(
     circle,
-    rgba(66, 133, 244, 0.12) 0%,
-    rgba(234, 67, 53, 0.08) 42%,
-    rgba(52, 168, 83, 0.08) 70%,
-    transparent 76%
+    rgba(66, 133, 244, 0.13) 0%,
+    rgba(234, 67, 53, 0.08) 40%,
+    rgba(52, 168, 83, 0.07) 64%,
+    transparent 74%
   );
-  filter: blur(18px);
 }
 
 .vd-halo-healthy {
   background: radial-gradient(
     circle,
-    rgba(52, 168, 83, 0.12) 0%,
-    rgba(66, 133, 244, 0.09) 55%,
-    transparent 76%
+    rgba(52, 168, 83, 0.13) 0%,
+    rgba(66, 133, 244, 0.08) 52%,
+    transparent 74%
   );
-  filter: blur(18px);
 }
 
 .vd-halo-warning {
   background: radial-gradient(
     circle,
-    rgba(251, 188, 5, 0.12) 0%,
-    rgba(234, 67, 53, 0.09) 55%,
-    transparent 76%
+    rgba(251, 188, 5, 0.13) 0%,
+    rgba(234, 67, 53, 0.08) 52%,
+    transparent 74%
   );
-  filter: blur(18px);
 }
 
 /* Primary executive & cleanup CTAs */

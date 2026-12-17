@@ -1,26 +1,67 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import "@/theme/velodrive.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { OnboardingModal } from "@/components/modals/OnboardingModal";
-import { ScanPermissionModal } from "@/components/modals/ScanPermissionModal";
-import { DeletionModal } from "@/components/modals/DeletionModal";
-import { AboutModal } from "@/components/modals/AboutModal";
 import { FolderPickerModal } from "@/components/modals/FolderPickerModal";
 import { DeletionResultBanner } from "@/components/modals/DeletionResultBanner";
-import { DashboardPage } from "@/pages/DashboardPage";
 import { QuickScanPage } from "@/pages/QuickScanPage";
-import { DeepScanPage } from "@/pages/DeepScanPage";
-import { DuplicateFinderPage } from "@/pages/DuplicateFinderPage";
-import { LargeFilesPage } from "@/pages/LargeFilesPage";
-import { OldFilesPage } from "@/pages/OldFilesPage";
-import { StorageAnalyzerPage } from "@/pages/StorageAnalyzerPage";
-import { CleanupCenterPage } from "@/pages/CleanupCenterPage";
-import { ScanHistoryPage } from "@/pages/ScanHistoryPage";
-import { SettingsPage } from "@/pages/SettingsPage";
 import { useStorageStore } from "@/store/useStorageStore";
 import { api } from "@/lib/tauri";
 import { cancelledScanIds } from "@/lib/scanActions";
+
+// Lazy-load secondary pages & conditional modals so initial load/reload only fetches QuickScan + core shell
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const DeepScanPage = lazy(() =>
+  import("@/pages/DeepScanPage").then((m) => ({ default: m.DeepScanPage }))
+);
+const DuplicateFinderPage = lazy(() =>
+  import("@/pages/DuplicateFinderPage").then((m) => ({
+    default: m.DuplicateFinderPage,
+  }))
+);
+const LargeFilesPage = lazy(() =>
+  import("@/pages/LargeFilesPage").then((m) => ({ default: m.LargeFilesPage }))
+);
+const OldFilesPage = lazy(() =>
+  import("@/pages/OldFilesPage").then((m) => ({ default: m.OldFilesPage }))
+);
+const StorageAnalyzerPage = lazy(() =>
+  import("@/pages/StorageAnalyzerPage").then((m) => ({
+    default: m.StorageAnalyzerPage,
+  }))
+);
+const CleanupCenterPage = lazy(() =>
+  import("@/pages/CleanupCenterPage").then((m) => ({
+    default: m.CleanupCenterPage,
+  }))
+);
+const ScanHistoryPage = lazy(() =>
+  import("@/pages/ScanHistoryPage").then((m) => ({ default: m.ScanHistoryPage }))
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+
+const OnboardingModal = lazy(() =>
+  import("@/components/modals/OnboardingModal").then((m) => ({
+    default: m.OnboardingModal,
+  }))
+);
+const ScanPermissionModal = lazy(() =>
+  import("@/components/modals/ScanPermissionModal").then((m) => ({
+    default: m.ScanPermissionModal,
+  }))
+);
+const DeletionModal = lazy(() =>
+  import("@/components/modals/DeletionModal").then((m) => ({
+    default: m.DeletionModal,
+  }))
+);
+const AboutModal = lazy(() =>
+  import("@/components/modals/AboutModal").then((m) => ({ default: m.AboutModal }))
+);
 
 const PAGE_TITLES: Record<string, string> = {
   dashboard: "Dashboard",
@@ -45,17 +86,22 @@ export function App() {
     scanError,
     activeScanId,
     drives,
+    onboardingOpen,
+    pendingScanRequest,
+    deletionModal,
+    aboutOpen,
   } = useStorageStore();
 
   useEffect(() => {
     void initializeApp();
 
+    let disposed = false;
     let unlistenProgress: (() => void) | undefined;
     let unlistenComplete: (() => void) | undefined;
     let unlistenFailed: (() => void) | undefined;
 
     void (async () => {
-      unlistenProgress = await api.onScanProgress((event) => {
+      const u1 = await api.onScanProgress((event) => {
         const st = useStorageStore.getState();
         if (cancelledScanIds.has(event.scanId) || event.status === "cancelled") {
           return;
@@ -65,8 +111,13 @@ export function App() {
         }
         useStorageStore.setState({ scanProgress: event });
       });
+      if (disposed) {
+        u1();
+        return;
+      }
+      unlistenProgress = u1;
 
-      unlistenComplete = await api.onScanComplete((result) => {
+      const u2 = await api.onScanComplete((result) => {
         if (
           result.summary.status === "cancelled" ||
           cancelledScanIds.has(result.summary.scanId)
@@ -87,17 +138,28 @@ export function App() {
         void refreshHistory();
         void refreshTempCandidates();
       });
+      if (disposed) {
+        u2();
+        return;
+      }
+      unlistenComplete = u2;
 
-      unlistenFailed = await api.onScanFailed((payload) => {
+      const u3 = await api.onScanFailed((payload) => {
         useStorageStore.setState({
           activeScanId: null,
           scanProgress: null,
           scanError: payload.error,
         });
       });
+      if (disposed) {
+        u3();
+        return;
+      }
+      unlistenFailed = u3;
     })();
 
     return () => {
+      disposed = true;
       unlistenProgress?.();
       unlistenComplete?.();
       unlistenFailed?.();
@@ -133,22 +195,33 @@ export function App() {
 
   return (
     <TooltipProvider>
-      <div className="relative flex h-screen w-screen overflow-hidden bg-bg-main text-text-primary">
-        {/* Ambient pastel / aurora background bloom */}
+      <div
+        data-scanning={activeScanId ? "true" : "false"}
+        className="relative flex h-screen w-screen overflow-hidden bg-bg-main text-text-primary"
+      >
+        {/* Lightweight radial ambient background bloom (zero CSS blur filter cost) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/3 h-80 w-80 rounded-full bg-[#4285F4]/10 dark:bg-[#4285F4]/12 blur-[100px]"
+          className="pointer-events-none absolute -top-36 left-1/3 h-96 w-96 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(66,133,244,0.09) 0%, transparent 70%)",
+          }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 right-1/4 h-72 w-72 rounded-full bg-[#34A853]/10 dark:bg-[#9B72CB]/10 blur-[110px]"
+          className="pointer-events-none absolute bottom-0 right-1/4 h-80 w-80 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(52,168,83,0.08) 0%, transparent 70%)",
+          }}
         />
 
         <Sidebar />
 
         <div className="relative flex flex-1 flex-col min-w-0 overflow-hidden">
           {/* Clean Top Navigation */}
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-border-divider bg-bg-main/85 backdrop-blur-[18px] px-6">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-border-divider bg-bg-main/95 px-6">
             <div className="flex items-center gap-2 text-xs text-text-secondary">
               <span className="font-semibold tracking-tight text-text-primary">
                 VeloDrive
@@ -205,18 +278,29 @@ export function App() {
                 </div>
               )}
               <DeletionResultBanner />
-              <div key={activePage} className="vd-page-enter">
-                {renderPage()}
-              </div>
+              <Suspense
+                fallback={
+                  <div className="space-y-4 py-4">
+                    <div className="h-7 w-48 animate-pulse rounded-lg bg-bg-secondary" />
+                    <div className="h-56 w-full animate-pulse rounded-2xl border border-border bg-bg-card" />
+                  </div>
+                }
+              >
+                <div key={activePage} className="vd-page-enter">
+                  {renderPage()}
+                </div>
+              </Suspense>
             </div>
           </main>
         </div>
       </div>
 
-      <OnboardingModal />
-      <ScanPermissionModal />
-      <DeletionModal />
-      <AboutModal />
+      <Suspense fallback={null}>
+        {onboardingOpen && <OnboardingModal />}
+        {pendingScanRequest !== null && <ScanPermissionModal />}
+        {deletionModal.open && <DeletionModal />}
+        {aboutOpen && <AboutModal />}
+      </Suspense>
       <FolderPickerModal />
     </TooltipProvider>
   );

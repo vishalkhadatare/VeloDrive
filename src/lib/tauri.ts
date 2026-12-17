@@ -55,10 +55,15 @@ const listeners: EventListenersMap = {
 };
 
 let sharedEventSource: EventSource | null = null;
+let closeEventSourceTimer: ReturnType<typeof setTimeout> | null = null;
 
 function ensureEventSource() {
   if (typeof window === "undefined" || typeof EventSource === "undefined") {
     return;
+  }
+  if (closeEventSourceTimer) {
+    clearTimeout(closeEventSourceTimer);
+    closeEventSourceTimer = null;
   }
   if (sharedEventSource) return;
 
@@ -99,14 +104,30 @@ function maybeCloseEventSource() {
     listeners["scan-progress"].size +
     listeners["scan-complete"].size +
     listeners["scan-failed"].size;
-  if (total === 0 && sharedEventSource) {
-    sharedEventSource.close();
-    sharedEventSource = null;
+  if (total === 0 && sharedEventSource && !closeEventSourceTimer) {
+    closeEventSourceTimer = setTimeout(() => {
+      closeEventSourceTimer = null;
+      const currentTotal =
+        listeners["scan-progress"].size +
+        listeners["scan-complete"].size +
+        listeners["scan-failed"].size;
+      if (currentTotal === 0 && sharedEventSource) {
+        sharedEventSource.close();
+        sharedEventSource = null;
+      }
+    }, 150);
   }
 }
 
 export const api = {
-  getDrives: () => requestJson<DriveInfo[]>("/drives"),
+  getBootstrap: () =>
+    requestJson<{
+      settings: AppSettings;
+      drives: DriveInfo[];
+      defaultLocations: string[];
+    }>("/bootstrap"),
+  getDrives: (fresh = false) =>
+    requestJson<DriveInfo[]>(fresh ? "/drives?fresh=1" : "/drives"),
   getDefaultLocations: () => requestJson<string[]>("/default-locations"),
   checkPermissions: (paths: string[]) =>
     requestJson<PermissionCheckResult[]>("/permissions/check", {
