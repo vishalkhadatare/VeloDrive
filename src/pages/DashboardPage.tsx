@@ -24,7 +24,6 @@ import { getSafeDuplicateSummary } from "@/lib/duplicateSafety";
 import { formatBytes, formatDateTime, formatDuration, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { CircularScanRing } from "@/components/scan/CircularScanRing";
 
 const GEMINI_CHART_COLORS = [
@@ -132,11 +131,8 @@ export function DashboardPage() {
               {formatBytes(usedStorage)}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <Progress value={usagePct} />
-            <p className="text-xs text-text-muted tabular-nums">
-              {usagePct.toFixed(1)}% capacity utilized
-            </p>
+          <CardContent className="text-xs text-text-muted tabular-nums">
+            {usagePct.toFixed(1)}% capacity utilized
           </CardContent>
         </Card>
 
@@ -356,7 +352,6 @@ export function DashboardPage() {
                       {drive.fileSystem || "NTFS"}
                     </span>
                   </div>
-                  <Progress value={drive.usagePercent} />
                   <div className="flex items-center justify-between text-[11px] text-text-secondary">
                     <span>{formatBytes(drive.usedBytes)} used</span>
                     <span>{formatBytes(drive.availableBytes)} free</span>

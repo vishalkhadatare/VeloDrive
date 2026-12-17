@@ -125,23 +125,13 @@ export function QuickScanPage() {
                       )}
                     </div>
                     {matchedDrive ? (
-                      <>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-secondary border border-border/60">
-                          <div
-                            className="h-full rounded-full aurora-4color"
-                            style={{
-                              width: `${Math.min(100, Math.round(matchedDrive.usagePercent))}%`,
-                            }}
-                          />
-                        </div>
-                        <span className="mt-1 text-[11px] tabular-nums text-text-muted block">
-                          {formatBytes(matchedDrive.availableBytes)} free of{" "}
-                          {formatBytes(matchedDrive.totalBytes)}
-                          {matchedStat
-                            ? ` · ${formatNumber(matchedStat.filesScanned)} files`
-                            : ""}
-                        </span>
-                      </>
+                      <span className="mt-0.5 text-[11px] tabular-nums text-text-muted block">
+                        {formatBytes(matchedDrive.availableBytes)} free of{" "}
+                        {formatBytes(matchedDrive.totalBytes)}
+                        {matchedStat
+                          ? ` · ${formatNumber(matchedStat.filesScanned)} files`
+                          : ""}
+                      </span>
                     ) : (
                       <span className="text-[11px] text-text-muted block">
                         Local volume

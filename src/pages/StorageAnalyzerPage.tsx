@@ -22,7 +22,6 @@ import { formatBytes, formatDate, formatNumber } from "@/lib/utils";
 import type { FolderContents } from "@/types/storage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 
 export function StorageAnalyzerPage() {
   const {
@@ -148,8 +147,7 @@ export function StorageAnalyzerPage() {
                   {drive.usagePercent.toFixed(0)}%
                 </span>
               </div>
-              <Progress value={drive.usagePercent} className="my-2.5" />
-              <div className="flex justify-between text-[11px] text-text-secondary">
+              <div className="mt-2 flex justify-between text-[11px] text-text-secondary">
                 <span>{formatBytes(drive.usedBytes)} used</span>
                 <span>{formatBytes(drive.availableBytes)} free</span>
               </div>
