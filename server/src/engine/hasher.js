@@ -4,7 +4,8 @@ import { HashCache } from "../models/HashCache.js";
 
 const HEAD_PROBE_SIZE = 4096;
 const PARTIAL_CHUNK_SIZE = 8192;
-const FULL_HASH_BUF_SIZE = 256 * 1024;
+const FULL_HASH_BUF_SIZE = 1024 * 1024;
+const CACHE_MIN_FILE_BYTES = 524288; // Only cache files >= 512 KB in MongoDB Atlas
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -13,7 +14,7 @@ function sleep(ms) {
 async function runWithConcurrency(items, concurrency, worker) {
   const results = new Array(items.length);
   let cursor = 0;
-  const limit = Math.max(1, Math.min(16, concurrency));
+  const limit = Math.max(1, Math.min(24, concurrency));
 
   async function next() {
     while (true) {
@@ -133,19 +134,29 @@ export async function findDuplicates({
     return [];
   }
 
-  // Bulk load cache entries for candidate paths only
+  // Bulk load cache entries concurrently only for files >= 512 KB (avoids WAN Atlas stalls on small files)
   const cacheMap = new Map();
   if (useCache) {
-    const candidatePaths = candidateBuckets.flatMap(([, list]) => list.map((f) => f.path));
+    const candidatePaths = candidateBuckets
+      .filter(([size]) => size >= CACHE_MIN_FILE_BYTES)
+      .flatMap(([, list]) => list.map((f) => f.path));
+    const chunks = [];
     for (let i = 0; i < candidatePaths.length; i += 2000) {
-      const chunk = candidatePaths.slice(i, i + 2000);
-      try {
-        const docs = await HashCache.find({ path: { $in: chunk } }).lean();
+      chunks.push(candidatePaths.slice(i, i + 2000));
+    }
+    for (let i = 0; i < chunks.length; i += 4) {
+      const batch = chunks.slice(i, i + 4);
+      const results = await Promise.all(
+        batch.map((chunk) =>
+          HashCache.find({ path: { $in: chunk } })
+            .lean()
+            .catch(() => [])
+        )
+      );
+      for (const docs of results) {
         for (const doc of docs) {
           cacheMap.set(doc.path, doc);
         }
-      } catch {
-        // Proceed cleanly without cache if MongoDB isn't initialized in unit tests
       }
     }
   }
@@ -174,22 +185,31 @@ export async function findDuplicates({
     }
   }
 
+  const probeConcurrency = Math.max(16, Math.min(24, maxConcurrency * 2));
+  let lastProgressAt = 0;
+  const emitThrottled = (fileName, done, total) => {
+    const now = Date.now();
+    if (done === total || now - lastProgressAt >= 100) {
+      lastProgressAt = now;
+      onHashProgress(fileName, done, total);
+    }
+  };
+
   // Stage 2A: Fast 4 KB head check
   const midTailCandidates = [];
   if (partialCandidates.length > 0 && !control.cancelled) {
     let headDone = 0;
     onHashProgress(partialCandidates[0].name, 0, partialCandidates.length);
-    const headResults = await runWithConcurrency(partialCandidates, maxConcurrency, async (entry) => {
+    const headResults = await runWithConcurrency(partialCandidates, probeConcurrency, async (entry) => {
       while (control.paused && !control.cancelled) await sleep(60);
       if (control.cancelled) return null;
       try {
         const h = await computeHeadHash4k(entry.path);
         headDone++;
-        if (headDone % 128 === 0 || headDone === partialCandidates.length) {
-          onHashProgress(entry.name, headDone, partialCandidates.length);
-        }
+        emitThrottled(entry.name, headDone, partialCandidates.length);
         return [entry.sizeBytes, h, entry];
       } catch {
+        headDone++;
         return null;
       }
     });
@@ -214,15 +234,20 @@ export async function findDuplicates({
     }
   }
 
-  // Stage 2B: Head + mid + tail sample check for > 128 KB files
+  // Stage 2B: Head + mid + tail sample check for > 128 KB files (with live progress so UI never stalls)
   if (midTailCandidates.length > 0 && !control.cancelled) {
-    const partialResults = await runWithConcurrency(midTailCandidates, maxConcurrency, async (entry) => {
+    let partialDone = 0;
+    onHashProgress(midTailCandidates[0].name, 0, midTailCandidates.length);
+    const partialResults = await runWithConcurrency(midTailCandidates, probeConcurrency, async (entry) => {
       while (control.paused && !control.cancelled) await sleep(60);
       if (control.cancelled) return null;
       try {
         const ph = await computePartialHash(entry.path, entry.sizeBytes);
+        partialDone++;
+        emitThrottled(entry.name, partialDone, midTailCandidates.length);
         return [entry.sizeBytes, ph, entry];
       } catch {
+        partialDone++;
         return null;
       }
     });
@@ -265,11 +290,10 @@ export async function findDuplicates({
       try {
         const fullHash = await computeFullHash(entry.path, control);
         done++;
-        if (done % 32 === 0 || done === uncached.length) {
-          onHashProgress(entry.name, done, uncached.length);
-        }
+        emitThrottled(entry.name, done, uncached.length);
         return [fullHash, entry];
       } catch {
+        done++;
         return null;
       }
     });
@@ -282,7 +306,7 @@ export async function findDuplicates({
       if (!item) continue;
       const [fullHash, entry] = item;
       cachedOrComputed.push([fullHash, entry]);
-      if (useCache) {
+      if (useCache && entry.sizeBytes >= CACHE_MIN_FILE_BYTES) {
         bulkOps.push({
           updateOne: {
             filter: { path: entry.path },
@@ -302,9 +326,13 @@ export async function findDuplicates({
 
     if (useCache && bulkOps.length > 0) {
       try {
+        const writeBatches = [];
         for (let i = 0; i < bulkOps.length; i += 1000) {
-          await HashCache.bulkWrite(bulkOps.slice(i, i + 1000), { ordered: false });
+          writeBatches.push(
+            HashCache.bulkWrite(bulkOps.slice(i, i + 1000), { ordered: false }).catch(() => {})
+          );
         }
+        await Promise.all(writeBatches);
       } catch {
         // Non-fatal cache write failure
       }

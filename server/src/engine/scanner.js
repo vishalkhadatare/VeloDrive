@@ -138,7 +138,7 @@ export function quickToCustom(cfg) {
     minFileSizeBytes: 0,
     largeFileThresholdBytes: cfg.largeFileThresholdBytes || 100 * 1024 * 1024,
     oldFileDaysThreshold: 90,
-    minDuplicateSizeBytes: cfg.minDuplicateSizeBytes || 1024,
+    minDuplicateSizeBytes: Math.max(cfg.minDuplicateSizeBytes || 0, 65536),
     exclusions: cfg.exclusions || [],
     maxConcurrency: Math.max(cfg.maxConcurrency || 12, 8),
     computeDuplicates: true,
@@ -672,13 +672,15 @@ export async function runScan({
  */
 export async function saveScanResultToMongo(payload) {
   const s = payload.summary;
-  await Scan.create({
-    ...s,
-    categories: payload.categories,
-    largestFolders: payload.largestFolders,
-    driveStats: payload.driveStats || [],
-    errors: payload.errors,
-  });
+  const writes = [
+    Scan.create({
+      ...s,
+      categories: payload.categories,
+      largestFolders: payload.largestFolders,
+      driveStats: payload.driveStats || [],
+      errors: payload.errors,
+    }),
+  ];
 
   if (payload.duplicateGroups.length > 0) {
     const dupDocs = payload.duplicateGroups.map((g) => ({
@@ -691,7 +693,9 @@ export async function saveScanResultToMongo(payload) {
       files: g.files,
     }));
     for (let i = 0; i < dupDocs.length; i += 1000) {
-      await DuplicateGroup.insertMany(dupDocs.slice(i, i + 1000), { ordered: false });
+      writes.push(
+        DuplicateGroup.insertMany(dupDocs.slice(i, i + 1000), { ordered: false })
+      );
     }
   }
 
@@ -713,9 +717,11 @@ export async function saveScanResultToMongo(payload) {
   ];
   if (fileDocs.length > 0) {
     for (let i = 0; i < fileDocs.length; i += 1000) {
-      await ScanFile.insertMany(fileDocs.slice(i, i + 1000), { ordered: false });
+      writes.push(ScanFile.insertMany(fileDocs.slice(i, i + 1000), { ordered: false }));
     }
   }
+
+  await Promise.all(writes);
 }
 
 export async function getScanPayloadById(scanId) {
