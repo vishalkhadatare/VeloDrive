@@ -183,9 +183,26 @@ export async function runScan({
   const visitedDirs = new Set();
 
   const queue = [];
+  let expectedTotalBytes = 0;
+  let allTargetsAreDrives = (config.targets || []).length > 0;
   for (const t of config.targets || []) {
     if (t && fs.existsSync(t)) {
       queue.push(t);
+      const isRoot = /^[A-Za-z]:\\?$/.test(t) || t === "/";
+      if (isRoot) {
+        try {
+          const st = fs.statfsSync(t);
+          const used = Math.max(
+            0,
+            Number(st.bsize) * Number(st.blocks) - Number(st.bsize) * Number(st.bavail)
+          );
+          expectedTotalBytes += used;
+        } catch {
+          allTargetsAreDrives = false;
+        }
+      } else {
+        allTargetsAreDrives = false;
+      }
     }
   }
 
@@ -210,12 +227,16 @@ export async function runScan({
 
   const maybeEmitProgress = () => {
     const now = Date.now();
-    if (now - lastEmitMs < 150 || control.cancelled) return;
+    if (now - lastEmitMs < 100 || control.cancelled) return;
     lastEmitMs = now;
     const elapsedSec = Math.max(0.05, (now - startMs) / 1000);
     const pending = queue.length + inFlight;
-    const rawPct = ceiling * (foldersScanned / (foldersScanned + pending * 0.75 + 1));
-    maxProgress = Math.max(maxProgress, Math.min(ceiling, rawPct));
+    const rawPct =
+      allTargetsAreDrives && expectedTotalBytes > 0
+        ? ceiling * Math.min(0.99, bytesAnalyzed / expectedTotalBytes)
+        : ceiling * (foldersScanned / (foldersScanned + pending * 1.5 + 25));
+    const cappedNext = Math.min(rawPct, maxProgress + 1);
+    maxProgress = Math.max(maxProgress, Math.min(ceiling, cappedNext));
     onProgress({
       scanId,
       status: control.paused ? "paused" : "running",
