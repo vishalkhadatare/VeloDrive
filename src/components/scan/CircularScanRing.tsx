@@ -196,7 +196,11 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                         Ready
                       </span>
                       <span className="mt-0.5 text-[11px] font-medium text-text-muted">
-                        C: &amp; D: Volumes
+                        {drives.length > 0
+                          ? `${drives.length} ${drives.length === 1 ? "Drive" : "Drives"} · ${drives
+                              .map((d) => d.mountPoint.replace("\\", ""))
+                              .join(", ")}`
+                          : "Detecting Drives..."}
                       </span>
                     </>
                   )}

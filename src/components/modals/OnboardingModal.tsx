@@ -93,20 +93,19 @@ export function OnboardingModal() {
           void handleComplete();
         }
       }}
-      title="Welcome to StorageX"
-      description="Local-first Windows storage analysis with strict permission transparency."
+      title="Welcome to VeloDrive"
+      description="Local-first Windows storage analysis with automatic multi-drive detection."
       maxWidthClass="max-w-2xl"
     >
       <div className="space-y-5">
         <div className="rounded-md border border-border bg-bg-secondary p-4 text-xs text-text-secondary space-y-2">
           <div className="flex items-center gap-2 text-text-primary font-medium">
             <Shield className="h-4 w-4" />
-            <span>Why StorageX requests folder & drive access</span>
+            <span>Why VeloDrive requests folder &amp; drive access</span>
           </div>
           <p>
-            StorageX inspects file metadata, sizes, timestamps, and cryptographic
-            content hashes locally on your PC to detect duplicates and reclaimable
-            storage. No file names, paths, or contents ever leave your device.
+            VeloDrive detects available local drives and inspects file metadata, sizes,
+            timestamps, and cryptographic content hashes strictly on your PC.
           </p>
           <p>
             Protected Windows system directories remain safeguarded by default, and
