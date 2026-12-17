@@ -34,6 +34,106 @@ Personal laptops and developer workstations accumulate gigabytes of hidden dupli
 
 ---
 
+## Why VeloDrive? Comparison vs. Previous Tools
+
+How **VeloDrive** improves on well-known legacy disk analyzers and cleaners (**WinDirStat**, **WizTree**, **CCleaner**, **Duplicate Cleaner**, and **Windows Storage Sense**):
+
+<table>
+  <thead>
+    <tr>
+      <th>Capability / Improvement</th>
+      <th><img src="https://img.shields.io/badge/VeloDrive-Ours-4285F4?style=flat-square" alt="VeloDrive" /></th>
+      <th><img src="https://img.shields.io/badge/WinDirStat-Legacy-64748B?style=flat-square" alt="WinDirStat" /></th>
+      <th><img src="https://img.shields.io/badge/WizTree-Proprietary-475569?style=flat-square" alt="WizTree" /></th>
+      <th><img src="https://img.shields.io/badge/CCleaner-Bloatware-EA4335?style=flat-square" alt="CCleaner" /></th>
+      <th><img src="https://img.shields.io/badge/Duplicate_Cleaner-Paid_Pro-FBBC05?style=flat-square" alt="Duplicate Cleaner" /></th>
+      <th><img src="https://img.shields.io/badge/Windows_Storage_Sense-Basic-334155?style=flat-square" alt="Windows Storage Sense" /></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Live Dynamic Multi-Drive Detection (1, 2, or N Drives + Exact Space)</strong></td>
+      <td><img src="https://img.shields.io/badge/Pre--Scan_Live_Verify-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Manual_Pick-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Dropdown_Only-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/No_Drive_Preview-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Manual_Folders-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/C%3A_Focused-EA4335?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>Scan Architecture &amp; Live Pause / Resume / Cancel Telemetry</strong></td>
+      <td><img src="https://img.shields.io/badge/Worker_Pool_%2B_SSE-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Slow_Single_Pass-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/MFT_Admin_Only-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/No_Folder_Index-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/UI_Can_Stall-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Background_Opaque-EA4335?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>3-Stage Adaptive SHA-256 Duplicate Sieve + Hash Cache</strong></td>
+      <td><img src="https://img.shields.io/badge/MongoDB_Cached_Sieve-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Basic_Slow_Hash-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Pro_Paywall-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>Strict OS &amp; Hardware Driver Protection (<code>.sys</code>, <code>.inf</code>, <code>.dll</code>, <code>DriverStore</code>)</strong></td>
+      <td><img src="https://img.shields.io/badge/Always_Excluded-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Manual_Caution-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Raw_Delete_Risk-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Registry_Risk-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Basic_Folder_Skip-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/OS_Managed-34A853?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>Dedicated <code>/snapshot</code> Route with Interactive Graphs &amp; Delete Report</strong></td>
+      <td><img src="https://img.shields.io/badge/Recharts_%2B_Audit-4285F4?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/No_History_Graphs-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/CSV_Export_Only-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Summary_Only-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Flat_Table_Only-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/No_Graphs-EA4335?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>One-Click Exact Laptop Folder Reveal (<code>explorer.exe /select</code>)</strong></td>
+      <td><img src="https://img.shields.io/badge/Direct_Highlight-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Supported-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Supported-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Limited-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Supported-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/No_File_List-EA4335?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>Full-Stack MERN Auth, User Profile &amp; Cloud/Local MongoDB History</strong></td>
+      <td><img src="https://img.shields.io/badge/Sign_In_%2B_Profile-4285F4?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Upsell_Nagware-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/None-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/No_Audit_DB-EA4335?style=flat-square" /></td>
+    </tr>
+    <tr>
+      <td><strong>Ad-Free Open Architecture &amp; Recycle Bin First Safety</strong></td>
+      <td><img src="https://img.shields.io/badge/100%25_Free_%26_Clean-34A853?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Free_Dated_UI-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Commercial_License-FBBC05?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Ads_%26_Bundlers-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Paid_Pro_Only-EA4335?style=flat-square" /></td>
+      <td><img src="https://img.shields.io/badge/Minimal_Control-FBBC05?style=flat-square" /></td>
+    </tr>
+  </tbody>
+</table>
+
+### Key Improvements Over Previous Tools
+- **Pre-Scan Dynamic Drive Discovery (`1` to `N` Drives):** Unlike legacy tools that assume fixed drive letters or give no pre-scan storage breakdown, VeloDrive inspects every attached local drive (`A:\`–`Z:\`), displays exact total, used, and free capacity, and waits for explicit user authorization before scanning.
+- **Zero-Freeze Worker Scanning + Smooth Progress:** Moves filesystem traversal into a dedicated Node.js Worker Thread with real byte-proportional telemetry over Server-Sent Events (`/api/scans/events`) and working Pause / Resume / Stop controls—avoiding the single-threaded UI freezes seen in **WinDirStat** and **Duplicate Cleaner**.
+- **Dedicated `/snapshot` Graph Report & Cleanup Center:** Keeps the scanner screen cleanly idle (`Ready`) and opens completed or historical scans on a separate `/snapshot` route with interactive **Recharts** bar graphs and exact recommendations of duplicates, large files, temp clutter, and old files needing deletion.
+- **Safety Built Into Every Layer:** Unlike aggressive cleaners such as **CCleaner** or raw delete tools, VeloDrive blocks Windows OS directories, drivers (`DriverStore`, `.sys`, `.inf`, `.dll`), and developer toolchains from duplicate cleanup, always preserves one original copy, and defaults to **Windows Recycle Bin** deletion.
+
+---
+
 ## Features & User Workflows
 
 1. **Dashboard & Real-Time Quick Scan:** Displays live drive capacity (`used` / `free` across volumes), an animated circular progress gauge (`Pause` / `Resume` / `Stop`), file category charts, and largest directories.
@@ -84,14 +184,15 @@ flowchart TB
 ```
 
 ### REST API Endpoints Overview
-- `GET /api/health` — MongoDB connection health & uptime check
-- `GET /api/drives`, `GET /api/default-locations`, `POST /api/permissions/check` — Drive & folder permission telemetry
-- `POST /api/scans/quick`, `POST /api/scans/deep`, `POST /api/scans/custom` — Asynchronous filesystem scan triggers (`202 Accepted`)
+- `GET /api/health`, `GET /api/bootstrap` — MongoDB health + single-request initial config, detected drives, and active session user hydration
+- `POST /api/auth/signup`, `POST /api/auth/signin`, `GET /api/auth/me`, `PUT /api/auth/profile` — Salted `scrypt` authentication, HMAC bearer sessions, and MongoDB-backed user profile management
+- `GET /api/drives`, `GET /api/default-locations`, `POST /api/permissions/check` — Live multi-drive discovery (`1`–`N` drives) & folder permission telemetry
+- `POST /api/scans/quick`, `POST /api/scans/deep`, `POST /api/scans/custom` — Asynchronous worker-thread filesystem scans (`202 Accepted`)
 - `POST /api/scans/:scanId/pause|resume|cancel` — Live scan playback controls
 - `GET /api/scans/events` — Server-Sent Events (`scan-progress`, `scan-complete`, `scan-failed`)
-- `GET /api/scans`, `GET /api/scans/latest`, `GET /api/scans/:scanId`, `DELETE /api/scans/:scanId` — MongoDB scan history CRUD
+- `GET /api/scans`, `GET /api/scans/latest`, `GET /api/scans/:scanId`, `DELETE /api/scans/:scanId` — MongoDB scan history & `/snapshot` report CRUD
 - `GET /api/folders?path=...&scanId=...` — Live directory browser + indexed folder size lookup
-- `POST /api/files/preview`, `POST /api/files/reveal`, `POST /api/files/delete` — File preview, Explorer reveal, and safe Recycle Bin / permanent deletion
+- `POST /api/files/preview`, `POST /api/files/reveal`, `POST /api/files/open`, `POST /api/files/delete` — File preview, Windows Explorer exact folder highlight, and safe Recycle Bin / permanent deletion
 - `GET /api/cleanup-history`, `GET /api/settings`, `PUT /api/settings` — Cleanup audit log & settings persistence
 
 ---
