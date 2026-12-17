@@ -6,6 +6,7 @@ import {
   getLatestScan,
   getScanById,
   getScanHistory,
+  getScanStatus,
   pauseScan,
   resumeScan,
   startCustomScan,
@@ -69,6 +70,7 @@ router.post("/scans/custom", asyncHandler(startCustomScan));
 router.post("/scans/:scanId/pause", asyncHandler(pauseScan));
 router.post("/scans/:scanId/resume", asyncHandler(resumeScan));
 router.post("/scans/:scanId/cancel", asyncHandler(cancelScan));
+router.get("/scans/:scanId/status", asyncHandler(getScanStatus));
 router.get("/scans/:scanId", asyncHandler(getScanById));
 router.delete("/scans/:scanId", asyncHandler(deleteScanById));
 

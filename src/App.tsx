@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import "@/theme/velodrive.css";
 import { User } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -106,6 +106,43 @@ export function App() {
     openAuthModal,
   } = useStorageStore();
 
+  const lastProgressAtRef = useRef<number>(0);
+
+  const applyCompletedScan = (result: import("@/types/storage").ScanResultPayload) => {
+    const st = useStorageStore.getState();
+    if (st.activeScanId && st.activeScanId !== result.summary.scanId) {
+      return;
+    }
+    if (
+      result.summary.status === "cancelled" ||
+      cancelledScanIds.has(result.summary.scanId)
+    ) {
+      useStorageStore.setState({
+        activeScanId: null,
+        scanProgress: null,
+      });
+      return;
+    }
+    useStorageStore.setState({
+      activeScanId: null,
+      scanProgress: null,
+      currentResult: result,
+      snapshotResult: result,
+      selectedForDeletion: {},
+      activePage: "snapshot",
+    });
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        { page: "snapshot", scanId: result.summary.scanId },
+        "",
+        `/snapshot?scanId=${encodeURIComponent(result.summary.scanId)}`
+      );
+    }
+    void refreshDrives();
+    void refreshHistory();
+    void refreshTempCandidates();
+  };
+
   useEffect(() => {
     void initializeApp().then(() => {
       if (typeof window !== "undefined" && window.location.pathname === "/snapshot") {
@@ -148,6 +185,7 @@ export function App() {
         if (st.activeScanId && st.activeScanId !== event.scanId) {
           return;
         }
+        lastProgressAtRef.current = Date.now();
         useStorageStore.setState({ scanProgress: event });
       });
       if (disposed) {
@@ -157,38 +195,7 @@ export function App() {
       unlistenProgress = u1;
 
       const u2 = await api.onScanComplete((result) => {
-        const st = useStorageStore.getState();
-        if (st.activeScanId && st.activeScanId !== result.summary.scanId) {
-          return;
-        }
-        if (
-          result.summary.status === "cancelled" ||
-          cancelledScanIds.has(result.summary.scanId)
-        ) {
-          useStorageStore.setState({
-            activeScanId: null,
-            scanProgress: null,
-          });
-          return;
-        }
-        useStorageStore.setState({
-          activeScanId: null,
-          scanProgress: null,
-          currentResult: result,
-          snapshotResult: result,
-          selectedForDeletion: {},
-          activePage: "snapshot",
-        });
-        if (typeof window !== "undefined") {
-          window.history.pushState(
-            { page: "snapshot", scanId: result.summary.scanId },
-            "",
-            `/snapshot?scanId=${encodeURIComponent(result.summary.scanId)}`
-          );
-        }
-        void refreshDrives();
-        void refreshHistory();
-        void refreshTempCandidates();
+        applyCompletedScan(result);
       });
       if (disposed) {
         u2();
@@ -218,6 +225,51 @@ export function App() {
       unlistenFailed?.();
     };
   }, []);
+
+  // Poll /scans/:scanId/status as a resilient fallback if SSE drops or stalls at 1%
+  useEffect(() => {
+    if (!activeScanId) return;
+    lastProgressAtRef.current = 0;
+
+    let cancelled = false;
+    const poll = async () => {
+      if (cancelled || Date.now() - lastProgressAtRef.current < 1400) return;
+      try {
+        const st = await api.getScanStatus(activeScanId);
+        if (cancelled || useStorageStore.getState().activeScanId !== activeScanId) {
+          return;
+        }
+        if (st.state === "running" && st.progress) {
+          lastProgressAtRef.current = Date.now();
+          useStorageStore.setState({ scanProgress: st.progress });
+        } else if (st.state === "completed" && st.result) {
+          applyCompletedScan(st.result);
+        } else if (st.state === "failed") {
+          useStorageStore.setState({
+            activeScanId: null,
+            scanProgress: null,
+            scanError: st.error || "Scan failed",
+          });
+        } else if (st.state === "missing") {
+          useStorageStore.setState({
+            activeScanId: null,
+            scanProgress: null,
+            scanError: "Scan connection was interrupted. Please start the scan again.",
+          });
+        }
+      } catch {
+        // Retry on next interval if API is mid-restart
+      }
+    };
+
+    const initial = setTimeout(() => void poll(), 750);
+    const interval = setInterval(() => void poll(), 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
+  }, [activeScanId]);
 
   const renderPage = () => {
     switch (activePage) {

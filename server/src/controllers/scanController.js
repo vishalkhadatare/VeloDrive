@@ -15,7 +15,17 @@ const scanEvents = new EventEmitter();
 scanEvents.setMaxListeners(50);
 
 const activeScans = new Map();
+const recentResults = new Map();
+const recentErrors = new Map();
 const WORKER_URL = new URL("../engine/scanWorker.js", import.meta.url);
+
+function trackBoundedMap(map, key, value, max = 20) {
+  map.set(key, value);
+  if (map.size > max) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+}
 
 function getActiveMongoUri() {
   const recorded = getConnectedUri();
@@ -64,6 +74,8 @@ async function spawnBackgroundScan(mode, rawConfig, userId = null) {
   });
 
   activeScans.set(scanId, {
+    userId: userId || null,
+    lastProgress: null,
     pause: () => worker.postMessage({ type: "pause" }),
     resume: () => worker.postMessage({ type: "resume" }),
     cancel: () => worker.postMessage({ type: "cancel" }),
@@ -71,26 +83,51 @@ async function spawnBackgroundScan(mode, rawConfig, userId = null) {
 
   worker.on("message", (msg) => {
     if (msg?.type === "progress") {
+      const entry = activeScans.get(scanId);
+      if (entry) entry.lastProgress = msg.payload;
       scanEvents.emit("scan-progress", msg.payload);
     } else if (msg?.type === "complete") {
+      trackBoundedMap(recentResults, scanId, {
+        userId: userId || null,
+        payload: msg.payload,
+      });
       scanEvents.emit("scan-complete", msg.payload);
       activeScans.delete(scanId);
     } else if (msg?.type === "failed") {
+      trackBoundedMap(recentErrors, scanId, {
+        userId: userId || null,
+        error: msg.payload?.error || "Filesystem scan worker error",
+      });
       scanEvents.emit("scan-failed", msg.payload);
       activeScans.delete(scanId);
     }
   });
 
   worker.on("error", (err) => {
+    const errMsg = err?.message || "Filesystem scan worker error";
+    trackBoundedMap(recentErrors, scanId, {
+      userId: userId || null,
+      error: errMsg,
+    });
     scanEvents.emit("scan-failed", {
       scanId,
-      error: err?.message || "Filesystem scan worker error",
+      error: errMsg,
     });
     activeScans.delete(scanId);
   });
 
-  worker.on("exit", () => {
-    activeScans.delete(scanId);
+  worker.on("exit", (code) => {
+    if (activeScans.has(scanId)) {
+      if (code && code !== 0) {
+        const errMsg = `Scan worker exited unexpectedly (code ${code})`;
+        trackBoundedMap(recentErrors, scanId, {
+          userId: userId || null,
+          error: errMsg,
+        });
+        scanEvents.emit("scan-failed", { scanId, error: errMsg });
+      }
+      activeScans.delete(scanId);
+    }
   });
 
   return scanId;
@@ -166,6 +203,36 @@ export function streamScanEvents(req, res) {
     scanEvents.off("scan-complete", onComplete);
     scanEvents.off("scan-failed", onFailed);
   });
+}
+
+export async function getScanStatus(req, res) {
+  const userId = readBearerPayload(req)?.userId || null;
+  const { scanId } = req.params;
+
+  const active = activeScans.get(scanId);
+  if (active && (active.userId ?? null) === userId) {
+    return res.json({ state: "running", progress: active.lastProgress });
+  }
+
+  const completed = recentResults.get(scanId);
+  if (completed && (completed.userId ?? null) === userId) {
+    return res.json({ state: "completed", result: completed.payload });
+  }
+
+  const failed = recentErrors.get(scanId);
+  if (failed && (failed.userId ?? null) === userId) {
+    return res.json({ state: "failed", error: failed.error });
+  }
+
+  const existing = await Scan.findOne({ scanId }).select("userId").lean();
+  if (existing && (existing.userId ?? null) === userId) {
+    const payload = await getScanPayloadById(scanId);
+    if (payload) {
+      return res.json({ state: "completed", result: payload });
+    }
+  }
+
+  return res.json({ state: "missing" });
 }
 
 export async function getScanHistory(req, res) {

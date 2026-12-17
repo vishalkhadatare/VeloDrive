@@ -83,6 +83,15 @@ const listeners: EventListenersMap = {
 
 let sharedEventSource: EventSource | null = null;
 let closeEventSourceTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectEventSourceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function totalListenersCount() {
+  return (
+    listeners["scan-progress"].size +
+    listeners["scan-complete"].size +
+    listeners["scan-failed"].size
+  );
+}
 
 function ensureEventSource() {
   if (typeof window === "undefined" || typeof EventSource === "undefined") {
@@ -92,7 +101,21 @@ function ensureEventSource() {
     clearTimeout(closeEventSourceTimer);
     closeEventSourceTimer = null;
   }
-  if (sharedEventSource) return;
+  if (reconnectEventSourceTimer) {
+    clearTimeout(reconnectEventSourceTimer);
+    reconnectEventSourceTimer = null;
+  }
+  if (sharedEventSource) {
+    if (sharedEventSource.readyState !== EventSource.CLOSED) {
+      return;
+    }
+    try {
+      sharedEventSource.close();
+    } catch {
+      // ignore close errors
+    }
+    sharedEventSource = null;
+  }
 
   const es = new EventSource(`${API_BASE}/scans/events`);
   es.addEventListener("scan-progress", (ev) => {
@@ -122,22 +145,31 @@ function ensureEventSource() {
       // ignore malformed SSE chunk
     }
   });
+  es.onerror = () => {
+    if (es.readyState === EventSource.CLOSED) {
+      if (sharedEventSource === es) {
+        sharedEventSource = null;
+      }
+      if (totalListenersCount() > 0 && !reconnectEventSourceTimer) {
+        reconnectEventSourceTimer = setTimeout(() => {
+          reconnectEventSourceTimer = null;
+          if (totalListenersCount() > 0) {
+            ensureEventSource();
+          }
+        }, 1200);
+      }
+    }
+  };
 
   sharedEventSource = es;
 }
 
 function maybeCloseEventSource() {
-  const total =
-    listeners["scan-progress"].size +
-    listeners["scan-complete"].size +
-    listeners["scan-failed"].size;
+  const total = totalListenersCount();
   if (total === 0 && sharedEventSource && !closeEventSourceTimer) {
     closeEventSourceTimer = setTimeout(() => {
       closeEventSourceTimer = null;
-      const currentTotal =
-        listeners["scan-progress"].size +
-        listeners["scan-complete"].size +
-        listeners["scan-failed"].size;
+      const currentTotal = totalListenersCount();
       if (currentTotal === 0 && sharedEventSource) {
         sharedEventSource.close();
         sharedEventSource = null;
@@ -227,6 +259,13 @@ export const api = {
     });
   },
 
+  getScanStatus: (scanId: string) =>
+    requestJson<{
+      state: "running" | "completed" | "failed" | "missing";
+      progress?: ScanProgressEvent | null;
+      result?: ScanResultPayload;
+      error?: string;
+    }>(`/scans/${encodeURIComponent(scanId)}/status`),
   getLatestScanResult: () =>
     requestJson<ScanResultPayload | null>("/scans/latest"),
   getScanResultById: (scanId: string) =>

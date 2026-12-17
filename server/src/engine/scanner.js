@@ -173,7 +173,7 @@ export async function runScan({
   let skippedFiles = 0;
   let permErrors = 0;
   let maxProgress = 1;
-  let lastEmitMs = Date.now();
+  let lastEmitMs = 0;
   let currentFolder = (config.targets && config.targets[0]) || "";
   let currentFile = "";
 
@@ -231,10 +231,15 @@ export async function runScan({
     lastEmitMs = now;
     const elapsedSec = Math.max(0.05, (now - startMs) / 1000);
     const pending = queue.length + inFlight;
-    const rawPct =
+    const bytePct =
       allTargetsAreDrives && expectedTotalBytes > 0
         ? ceiling * Math.min(0.99, bytesAnalyzed / expectedTotalBytes)
         : ceiling * (foldersScanned / (foldersScanned + pending * 1.5 + 25));
+    const discoveryFloor =
+      allTargetsAreDrives && expectedTotalBytes > 0
+        ? Math.min(10, Math.floor((filesScanned + foldersScanned * 4) / 2500))
+        : 0;
+    const rawPct = Math.max(bytePct, discoveryFloor);
     const cappedNext = Math.min(rawPct, maxProgress + 1);
     maxProgress = Math.max(maxProgress, Math.min(ceiling, cappedNext));
     onProgress({
