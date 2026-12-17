@@ -10,8 +10,8 @@ export function AboutModal() {
     <Modal
       open={aboutOpen}
       onOpenChange={setAboutOpen}
-      title="About StorageX"
-      description="Smart PC Storage Manager for Windows"
+      title="About VeloDrive"
+      description="Intelligent Disk Engine · MERN Stack"
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4 text-xs text-text-secondary">
@@ -21,19 +21,19 @@ export function AboutModal() {
           </div>
           <div>
             <p className="text-sm font-semibold text-text-primary">
-              StorageX v1.0.0
+              VeloDrive v1.0.0
             </p>
             <p className="text-xs text-text-muted">
-              Desktop Storage Analyzer & Safe Cleaner
+              Full-Stack Storage Analyzer &amp; Safe Duplicate Cleaner
             </p>
           </div>
         </div>
 
         <div className="space-y-2 leading-relaxed">
           <p>
-            StorageX uses a multi-threaded Rust filesystem engine with BLAKE3
-            content hashing, Windows Recycle Bin integration, and local SQLite
-            storage.
+            VeloDrive combines a React 18 frontend with a Node.js + Express.js
+            concurrent filesystem engine, 3-stage SHA-256 content hashing,
+            Windows Recycle Bin integration, and local MongoDB persistence.
           </p>
           <div className="flex items-start gap-2 rounded-md border border-border bg-bg-secondary p-3">
             <ShieldCheck className="h-4 w-4 shrink-0 text-text-primary mt-0.5" />

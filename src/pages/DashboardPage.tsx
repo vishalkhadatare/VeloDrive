@@ -416,7 +416,7 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Recent Scan Activity</CardTitle>
-              <CardDescription>Persisted locally in SQLite</CardDescription>
+              <CardDescription>Persisted in MongoDB</CardDescription>
             </div>
             <Button
               size="sm"

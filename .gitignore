@@ -1,8 +1,13 @@
 # Dependencies & Build Outputs
 node_modules/
+server/node_modules/
 dist/
 dist-ssr/
 *.local
+
+# Environment files
+.env
+server/.env
 
 # Rust / Tauri Target & Caches
 src-tauri/target/

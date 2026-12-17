@@ -1,7 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/plugin-dialog";
-import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openServerFolderPicker } from "@/components/modals/FolderPickerModal";
 import type {
   AppSettings,
   CleanupHistoryRecord,
@@ -18,78 +15,237 @@ import type {
   TempCandidate,
 } from "@/types/storage";
 
-export const api = {
-  getDrives: () => invoke<DriveInfo[]>("get_drives"),
-  getDefaultLocations: () => invoke<string[]>("get_default_locations"),
-  checkPermissions: (paths: string[]) =>
-    invoke<PermissionCheckResult[]>("check_permissions", { paths }),
-  isElevated: () => invoke<boolean>("is_elevated"),
-  requestElevation: () => invoke<boolean>("request_elevation"),
+export type UnlistenFn = () => void;
 
-  startQuickScan: (config: QuickScanConfig) =>
-    invoke<string>("start_quick_scan", { config }),
-  startDeepScan: (config: CustomScanConfig) =>
-    invoke<string>("start_deep_scan", { config }),
-  startCustomScan: (config: CustomScanConfig) =>
-    invoke<string>("start_custom_scan", { config }),
-  pauseScan: (scanId: string) => invoke<void>("pause_scan", { scanId }),
-  resumeScan: (scanId: string) => invoke<void>("resume_scan", { scanId }),
-  cancelScan: (scanId: string) => invoke<void>("cancel_scan", { scanId }),
+const API_BASE = "/api";
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+    ...init,
+  });
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const errBody = await res.json();
+      if (errBody?.error) message = errBody.error;
+    } catch {
+      // ignore non-json error response
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as T;
+}
+
+// Shared SSE EventSource multiplexer for real-time Express -> React scan telemetry
+type EventListenersMap = {
+  "scan-progress": Set<(payload: ScanProgressEvent) => void>;
+  "scan-complete": Set<(payload: ScanResultPayload) => void>;
+  "scan-failed": Set<(payload: { scanId: string; error: string }) => void>;
+};
+
+const listeners: EventListenersMap = {
+  "scan-progress": new Set(),
+  "scan-complete": new Set(),
+  "scan-failed": new Set(),
+};
+
+let sharedEventSource: EventSource | null = null;
+
+function ensureEventSource() {
+  if (typeof window === "undefined" || typeof EventSource === "undefined") {
+    return;
+  }
+  if (sharedEventSource) return;
+
+  const es = new EventSource(`${API_BASE}/scans/events`);
+  es.addEventListener("scan-progress", (ev) => {
+    try {
+      const data = JSON.parse((ev as MessageEvent).data) as ScanProgressEvent;
+      for (const cb of listeners["scan-progress"]) cb(data);
+    } catch {
+      // ignore malformed SSE chunk
+    }
+  });
+  es.addEventListener("scan-complete", (ev) => {
+    try {
+      const data = JSON.parse((ev as MessageEvent).data) as ScanResultPayload;
+      for (const cb of listeners["scan-complete"]) cb(data);
+    } catch {
+      // ignore malformed SSE chunk
+    }
+  });
+  es.addEventListener("scan-failed", (ev) => {
+    try {
+      const data = JSON.parse((ev as MessageEvent).data) as {
+        scanId: string;
+        error: string;
+      };
+      for (const cb of listeners["scan-failed"]) cb(data);
+    } catch {
+      // ignore malformed SSE chunk
+    }
+  });
+
+  sharedEventSource = es;
+}
+
+function maybeCloseEventSource() {
+  const total =
+    listeners["scan-progress"].size +
+    listeners["scan-complete"].size +
+    listeners["scan-failed"].size;
+  if (total === 0 && sharedEventSource) {
+    sharedEventSource.close();
+    sharedEventSource = null;
+  }
+}
+
+export const api = {
+  getDrives: () => requestJson<DriveInfo[]>("/drives"),
+  getDefaultLocations: () => requestJson<string[]>("/default-locations"),
+  checkPermissions: (paths: string[]) =>
+    requestJson<PermissionCheckResult[]>("/permissions/check", {
+      method: "POST",
+      body: JSON.stringify({ paths }),
+    }),
+  isElevated: async () => false,
+  requestElevation: async () => false,
+
+  startQuickScan: async (config: QuickScanConfig) => {
+    const res = await requestJson<{ scanId: string }>("/scans/quick", {
+      method: "POST",
+      body: JSON.stringify({ config }),
+    });
+    return res.scanId;
+  },
+  startDeepScan: async (config: CustomScanConfig) => {
+    const res = await requestJson<{ scanId: string }>("/scans/deep", {
+      method: "POST",
+      body: JSON.stringify({ config }),
+    });
+    return res.scanId;
+  },
+  startCustomScan: async (config: CustomScanConfig) => {
+    const res = await requestJson<{ scanId: string }>("/scans/custom", {
+      method: "POST",
+      body: JSON.stringify({ config }),
+    });
+    return res.scanId;
+  },
+  pauseScan: async (scanId: string) => {
+    await requestJson(`/scans/${encodeURIComponent(scanId)}/pause`, {
+      method: "POST",
+    });
+  },
+  resumeScan: async (scanId: string) => {
+    await requestJson(`/scans/${encodeURIComponent(scanId)}/resume`, {
+      method: "POST",
+    });
+  },
+  cancelScan: async (scanId: string) => {
+    await requestJson(`/scans/${encodeURIComponent(scanId)}/cancel`, {
+      method: "POST",
+    });
+  },
 
   getLatestScanResult: () =>
-    invoke<ScanResultPayload | null>("get_latest_scan_result"),
+    requestJson<ScanResultPayload | null>("/scans/latest"),
   getScanResultById: (scanId: string) =>
-    invoke<ScanResultPayload | null>("get_scan_result_by_id", { scanId }),
-  getScanHistory: () => invoke<ScanSummary[]>("get_scan_history"),
-  deleteScanHistory: (scanId: string) =>
-    invoke<void>("delete_scan_history", { scanId }),
+    requestJson<ScanResultPayload | null>(`/scans/${encodeURIComponent(scanId)}`),
+  getScanHistory: () => requestJson<ScanSummary[]>("/scans"),
+  deleteScanHistory: async (scanId: string) => {
+    await requestJson(`/scans/${encodeURIComponent(scanId)}`, {
+      method: "DELETE",
+    });
+  },
 
-  getFolderContents: (path: string, scanId?: string) =>
-    invoke<FolderContents>("get_folder_contents", { path, scanId }),
+  getFolderContents: (dirPath: string, scanId?: string) => {
+    const params = new URLSearchParams({ path: dirPath });
+    if (scanId) params.set("scanId", scanId);
+    return requestJson<FolderContents>(`/folders?${params.toString()}`);
+  },
 
-  getTempCandidates: () => invoke<TempCandidate[]>("get_temp_candidates"),
+  getTempCandidates: () => requestJson<TempCandidate[]>("/temp-candidates"),
   getRecycleBinStats: () =>
-    invoke<{ itemCount: number; totalBytes: number }>("get_recycle_bin_stats"),
-  emptyRecycleBin: () => invoke<DeletionResult>("empty_recycle_bin"),
+    requestJson<{ itemCount: number; totalBytes: number }>("/recycle-bin"),
+  emptyRecycleBin: () =>
+    requestJson<DeletionResult>("/recycle-bin/empty", { method: "POST" }),
 
   deleteFiles: (request: DeletionRequest) =>
-    invoke<DeletionResult>("delete_files", { request }),
-  getCleanupHistory: () =>
-    invoke<CleanupHistoryRecord[]>("get_cleanup_history"),
+    requestJson<DeletionResult>("/files/delete", {
+      method: "POST",
+      body: JSON.stringify({ request }),
+    }),
+  getCleanupHistory: () => requestJson<CleanupHistoryRecord[]>("/cleanup-history"),
 
-  getSettings: () => invoke<AppSettings>("get_settings"),
+  getSettings: () => requestJson<AppSettings>("/settings"),
   saveSettings: (settings: AppSettings) =>
-    invoke<AppSettings>("save_settings", { settings }),
+    requestJson<AppSettings>("/settings", {
+      method: "PUT",
+      body: JSON.stringify({ settings }),
+    }),
 
-  getFilePreview: (path: string) =>
-    invoke<{ kind: "text" | "binary" | "image" | "unavailable"; content: string; sizeBytes: number }>(
-      "get_file_preview",
-      { path }
-    ),
+  getFilePreview: (filePath: string) =>
+    requestJson<{
+      kind: "text" | "binary" | "image" | "unavailable";
+      content: string;
+      sizeBytes: number;
+    }>("/files/preview", {
+      method: "POST",
+      body: JSON.stringify({ path: filePath }),
+    }),
 
-  pickFolder: async (): Promise<string | null> => {
-    const selected = await open({
-      directory: true,
-      multiple: false,
-      title: "Select Folder to Scan",
+  pickFolder: () => openServerFolderPicker(),
+
+  revealInExplorer: async (filePath: string) => {
+    await requestJson("/files/reveal", {
+      method: "POST",
+      body: JSON.stringify({ path: filePath }),
     });
-    return typeof selected === "string" ? selected : null;
   },
 
-  revealInExplorer: async (path: string) => {
-    await revealItemInDir(path);
+  openFile: async (filePath: string) => {
+    await requestJson("/files/open", {
+      method: "POST",
+      body: JSON.stringify({ path: filePath }),
+    });
   },
 
-  openFile: async (path: string) => {
-    await openPath(path);
+  onScanProgress: async (
+    cb: (event: ScanProgressEvent) => void
+  ): Promise<UnlistenFn> => {
+    ensureEventSource();
+    listeners["scan-progress"].add(cb);
+    return () => {
+      listeners["scan-progress"].delete(cb);
+      maybeCloseEventSource();
+    };
   },
 
-  onScanProgress: (cb: (event: ScanProgressEvent) => void): Promise<UnlistenFn> =>
-    listen<ScanProgressEvent>("scan-progress", (e) => cb(e.payload)),
+  onScanComplete: async (
+    cb: (result: ScanResultPayload) => void
+  ): Promise<UnlistenFn> => {
+    ensureEventSource();
+    listeners["scan-complete"].add(cb);
+    return () => {
+      listeners["scan-complete"].delete(cb);
+      maybeCloseEventSource();
+    };
+  },
 
-  onScanComplete: (cb: (result: ScanResultPayload) => void): Promise<UnlistenFn> =>
-    listen<ScanResultPayload>("scan-complete", (e) => cb(e.payload)),
-
-  onScanFailed: (cb: (payload: { scanId: string; error: string }) => void): Promise<UnlistenFn> =>
-    listen<{ scanId: string; error: string }>("scan-failed", (e) => cb(e.payload)),
+  onScanFailed: async (
+    cb: (payload: { scanId: string; error: string }) => void
+  ): Promise<UnlistenFn> => {
+    ensureEventSource();
+    listeners["scan-failed"].add(cb);
+    return () => {
+      listeners["scan-failed"].delete(cb);
+      maybeCloseEventSource();
+    };
+  },
 };

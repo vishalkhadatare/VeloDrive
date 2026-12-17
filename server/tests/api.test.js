@@ -1,0 +1,209 @@
+import fs from "node:fs";
+import path from "node:path";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/app.js";
+import { connectDB, disconnectDB } from "../src/config/db.js";
+import { CleanupHistory } from "../src/models/CleanupHistory.js";
+import { DuplicateGroup } from "../src/models/DuplicateGroup.js";
+import { HashCache } from "../src/models/HashCache.js";
+import { Scan } from "../src/models/Scan.js";
+import { ScanFile } from "../src/models/ScanFile.js";
+import { Setting } from "../src/models/Setting.js";
+import { isProtectedPath, validateDeletablePath } from "../src/engine/safety.js";
+
+const TEST_DB_URI = "mongodb://127.0.0.1:27017/velodrive_test";
+const TMP_BASE = fs.existsSync("D:\\toolchains\\tmp") ? "D:\\toolchains\\tmp" : undefined;
+
+let app;
+let sandboxDir;
+
+describe("VeloDrive MERN Backend API & Filesystem Engine", () => {
+  beforeAll(async () => {
+    process.env.NODE_ENV = "test";
+    await connectDB(TEST_DB_URI);
+    await Promise.all([
+      Scan.deleteMany({}),
+      DuplicateGroup.deleteMany({}),
+      ScanFile.deleteMany({}),
+      HashCache.deleteMany({}),
+      CleanupHistory.deleteMany({}),
+      Setting.deleteMany({}),
+    ]);
+    app = createApp();
+    sandboxDir = TMP_BASE
+      ? fs.mkdtempSync(path.join(TMP_BASE, "mern-test-"))
+      : fs.mkdtempSync("mern-test-");
+  });
+
+  afterAll(async () => {
+    try {
+      if (sandboxDir) fs.rmSync(sandboxDir, { recursive: true, force: true });
+    } catch {}
+    try {
+      await Promise.all([
+        Scan.deleteMany({}),
+        DuplicateGroup.deleteMany({}),
+        ScanFile.deleteMany({}),
+        HashCache.deleteMany({}),
+        CleanupHistory.deleteMany({}),
+        Setting.deleteMany({}),
+      ]);
+    } finally {
+      await disconnectDB();
+    }
+  });
+
+  it("reports healthy MongoDB connectivity and drive telemetry", async () => {
+    const health = await request(app).get("/api/health").expect(200);
+    expect(health.body.ok).toBe(true);
+    expect(health.body.mongoConnected).toBe(true);
+
+    const drives = await request(app).get("/api/drives").expect(200);
+    expect(Array.isArray(drives.body)).toBe(true);
+    expect(drives.body.length).toBeGreaterThan(0);
+
+    const defaults = await request(app).get("/api/default-locations").expect(200);
+    expect(defaults.body.length).toBeGreaterThan(0);
+
+    const permBad = await request(app).post("/api/permissions/check").send({ paths: "bad" }).expect(400);
+    expect(permBad.body.error).toBeDefined();
+
+    const permOk = await request(app)
+      .post("/api/permissions/check")
+      .send({ paths: [sandboxDir, path.join(sandboxDir, "missing")] })
+      .expect(200);
+    expect(permOk.body[0].readable).toBe(true);
+    expect(permOk.body[1].readable).toBe(false);
+  });
+
+  it("persists and validates settings in MongoDB", async () => {
+    const initial = await request(app).get("/api/settings").expect(200);
+    expect(initial.body.theme).toBe("dark");
+
+    await request(app)
+      .put("/api/settings")
+      .send({ settings: { maxConcurrency: 99 } })
+      .expect(400);
+
+    await request(app)
+      .put("/api/settings")
+      .send({ settings: { theme: "invalid" } })
+      .expect(400);
+
+    const updated = await request(app)
+      .put("/api/settings")
+      .send({ settings: { theme: "light", maxConcurrency: 6 } })
+      .expect(200);
+    expect(updated.body.theme).toBe("light");
+    expect(updated.body.maxConcurrency).toBe(6);
+  });
+
+  it("enforces path traversal, driver, and OS safety rules", () => {
+    expect(isProtectedPath("C:\\Windows\\System32\\drivers\\disk.sys")).toBe(true);
+    expect(isProtectedPath("C:\\Drivers\\Realtek\\hd_audio.inf")).toBe(true);
+    expect(isProtectedPath("D:\\Games\\Mod\\nvapi64.dll")).toBe(true);
+    expect(() => validateDeletablePath("C:\\Windows\\notepad.exe")).toThrow();
+    expect(() => validateDeletablePath("C:\\temp\\..\\Windows\\notepad.exe")).toThrow();
+    expect(() => validateDeletablePath("relative\\file.txt")).toThrow();
+  });
+
+  it("scans files, detects duplicates while excluding drivers, deletes safely, and prunes MongoDB", async () => {
+    const userDir = path.join(sandboxDir, "user");
+    const drvDir = path.join(sandboxDir, "drivers");
+    fs.mkdirSync(userDir, { recursive: true });
+    fs.mkdirSync(drvDir, { recursive: true });
+
+    const userBuf = Buffer.alloc(4096, 0x42);
+    const keepFile = path.join(userDir, "doc_orig.txt");
+    const dup1 = path.join(userDir, "doc_copy1.txt");
+    const dup2 = path.join(userDir, "doc_copy2.txt");
+    fs.writeFileSync(keepFile, userBuf);
+    fs.writeFileSync(dup1, userBuf);
+    fs.writeFileSync(dup2, userBuf);
+    fs.utimesSync(keepFile, 1_700_000_000, 1_700_000_000);
+    fs.utimesSync(dup1, 1_700_000_100, 1_700_000_100);
+    fs.utimesSync(dup2, 1_700_000_200, 1_700_000_200);
+
+    const drvBuf = Buffer.alloc(4096, 0x55);
+    const sys1 = path.join(drvDir, "net_a.sys");
+    const sys2 = path.join(drvDir, "net_b.sys");
+    fs.writeFileSync(sys1, drvBuf);
+    fs.writeFileSync(sys2, drvBuf);
+
+    await request(app).post("/api/scans/custom").send({ config: { targets: [] } }).expect(400);
+
+    const startRes = await request(app)
+      .post("/api/scans/custom")
+      .send({
+        config: {
+          targets: [sandboxDir],
+          categories: [],
+          minFileSizeBytes: 0,
+          largeFileThresholdBytes: 1024 * 1024,
+          oldFileDaysThreshold: 0,
+          minDuplicateSizeBytes: 100,
+          exclusions: [],
+          maxConcurrency: 2,
+          computeDuplicates: true,
+        },
+      })
+      .expect(202);
+
+    const { scanId } = startRes.body;
+    expect(scanId).toBeTruthy();
+
+    let payload = null;
+    for (let i = 0; i < 40; i++) {
+      const latest = await request(app).get(`/api/scans/${scanId}`);
+      if (latest.status === 200 && latest.body?.summary?.status === "completed") {
+        payload = latest.body;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+
+    expect(payload).not.toBeNull();
+    expect(payload.duplicateGroups).toHaveLength(1);
+    expect(payload.duplicateGroups[0].copyCount).toBe(3);
+
+    const folderRes = await request(app)
+      .get("/api/folders")
+      .query({ path: userDir, scanId })
+      .expect(200);
+    expect(folderRes.body.files).toHaveLength(3);
+
+    // Reject empty delete request
+    await request(app).post("/api/files/delete").send({ paths: [] }).expect(400);
+
+    // Delete 2 surplus duplicates permanently + test protected file blocked
+    const delRes = await request(app)
+      .post("/api/files/delete")
+      .send({
+        request: {
+          paths: [dup1, dup2, sys1],
+          permanent: true,
+          source: "duplicate-finder",
+        },
+      })
+      .expect(200);
+
+    expect(delRes.body.succeededCount).toBe(2);
+    expect(delRes.body.failedCount).toBe(1);
+    expect(fs.existsSync(keepFile)).toBe(true);
+    expect(fs.existsSync(dup1)).toBe(false);
+    expect(fs.existsSync(dup2)).toBe(false);
+    expect(fs.existsSync(sys1)).toBe(true);
+
+    // Verify MongoDB pruned resolved duplicate group
+    const after = await request(app).get(`/api/scans/${scanId}`).expect(200);
+    expect(after.body.duplicateGroups).toHaveLength(0);
+    expect(after.body.summary.duplicateFilesCount).toBe(0);
+
+    const cleanupHist = await request(app).get("/api/cleanup-history").expect(200);
+    expect(cleanupHist.body.length).toBeGreaterThanOrEqual(1);
+
+    await request(app).delete(`/api/scans/${scanId}`).expect(200);
+    await request(app).get(`/api/scans/${scanId}`).expect(404);
+  });
+});

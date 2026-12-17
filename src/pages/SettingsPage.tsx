@@ -321,7 +321,7 @@ export function SettingsPage() {
               onClick={() => setAboutOpen(true)}
             >
               <Info className="h-3.5 w-3.5" />
-              About StorageX
+              About VeloDrive
             </Button>
           </div>
         </CardContent>
@@ -336,9 +336,9 @@ export function SettingsPage() {
           </div>
         </CardHeader>
         <CardContent className="text-xs text-text-secondary leading-relaxed">
-          StorageX performs all filesystem traversal, BLAKE3 cryptographic hashing,
-          SQLite indexing, and Recycle Bin operations locally on your Windows PC.
-          No personal files, paths, or diagnostics are transmitted to external servers.
+          VeloDrive performs all filesystem traversal, SHA-256 content hashing,
+          MongoDB indexing, and Recycle Bin operations locally via its Node.js
+          backend. No personal files or diagnostics leave your machine.
         </CardContent>
       </Card>
     </div>

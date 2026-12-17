@@ -22,7 +22,7 @@ export function ScanHistoryPage() {
           Scan & Cleanup History
         </h1>
         <p className="mt-1 text-xs text-text-secondary">
-          Local SQLite log of completed filesystem scans and file cleanup actions.
+          MongoDB log of completed filesystem scans and file cleanup actions.
         </p>
       </div>
 

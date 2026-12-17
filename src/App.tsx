@@ -6,6 +6,7 @@ import { OnboardingModal } from "@/components/modals/OnboardingModal";
 import { ScanPermissionModal } from "@/components/modals/ScanPermissionModal";
 import { DeletionModal } from "@/components/modals/DeletionModal";
 import { AboutModal } from "@/components/modals/AboutModal";
+import { FolderPickerModal } from "@/components/modals/FolderPickerModal";
 import { DeletionResultBanner } from "@/components/modals/DeletionResultBanner";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { QuickScanPage } from "@/pages/QuickScanPage";
@@ -214,6 +215,7 @@ export function App() {
       <ScanPermissionModal />
       <DeletionModal />
       <AboutModal />
+      <FolderPickerModal />
     </TooltipProvider>
   );
 }
