@@ -11,8 +11,7 @@ export function ScanHistoryPage() {
     cleanupHistory,
     loadScanById,
     removeScanHistory,
-    setActivePage,
-    currentResult,
+    snapshotResult,
   } = useStorageStore();
 
   return (
@@ -43,7 +42,7 @@ export function ScanHistoryPage() {
           ) : (
             <div className="divide-y divide-border-divider">
               {scanHistory.map((item) => {
-                const isCurrent = currentResult?.summary.scanId === item.scanId;
+                const isCurrent = snapshotResult?.summary.scanId === item.scanId;
                 return (
                   <div
                     key={item.scanId}
@@ -77,9 +76,7 @@ export function ScanHistoryPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          void loadScanById(item.scanId).then(() =>
-                            setActivePage("dashboard")
-                          );
+                          void loadScanById(item.scanId);
                         }}
                       >
                         <FolderOpen className="h-3.5 w-3.5" />

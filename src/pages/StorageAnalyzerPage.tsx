@@ -31,6 +31,7 @@ export function StorageAnalyzerPage() {
     targetLocationPath,
     highlightedFilePath,
     clearTargetLocation,
+    openFolderOnLaptop,
   } = useStorageStore();
 
   const [currentPath, setCurrentPath] = useState<string>("");
@@ -180,7 +181,7 @@ export function StorageAnalyzerPage() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void api.revealInExplorer(currentPath)}
+                onClick={() => void openFolderOnLaptop(currentPath)}
               >
                 <FolderOpen className="h-3.5 w-3.5" />
                 Explorer
@@ -275,8 +276,8 @@ export function StorageAnalyzerPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => void api.revealInExplorer(file.path)}
-                          title="Show in Windows Explorer"
+                          onClick={() => void openFolderOnLaptop(file.path)}
+                          title="Open exact folder on laptop"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                         </Button>

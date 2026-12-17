@@ -48,6 +48,9 @@ const SettingsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
+const SnapshotPage = lazy(() =>
+  import("@/pages/SnapshotPage").then((m) => ({ default: m.SnapshotPage }))
+);
 
 const OnboardingModal = lazy(() =>
   import("@/components/modals/OnboardingModal").then((m) => ({
@@ -78,6 +81,7 @@ const PAGE_TITLES: Record<string, string> = {
   "storage-analyzer": "Storage Analyzer",
   "cleanup-center": "Cleanup Center",
   "scan-history": "Scan History",
+  snapshot: "Scan Snapshot",
   profile: "Profile",
   settings: "Settings",
 };
@@ -87,10 +91,12 @@ export function App() {
     activePage,
     setActivePage,
     initializeApp,
+    loadScanById,
     refreshDrives,
     refreshHistory,
     refreshTempCandidates,
     scanError,
+    folderNotice,
     activeScanId,
     onboardingOpen,
     pendingScanRequest,
@@ -101,7 +107,32 @@ export function App() {
   } = useStorageStore();
 
   useEffect(() => {
-    void initializeApp();
+    void initializeApp().then(() => {
+      if (typeof window !== "undefined" && window.location.pathname === "/snapshot") {
+        const params = new URLSearchParams(window.location.search);
+        const sid = params.get("scanId");
+        if (sid) {
+          void loadScanById(sid);
+        } else {
+          useStorageStore.setState({ activePage: "snapshot" });
+        }
+      }
+    });
+
+    const onPopState = () => {
+      if (window.location.pathname === "/snapshot") {
+        const params = new URLSearchParams(window.location.search);
+        const sid = params.get("scanId");
+        if (sid) {
+          void loadScanById(sid);
+        } else {
+          useStorageStore.setState({ activePage: "snapshot" });
+        }
+      } else {
+        useStorageStore.setState({ activePage: "quick-scan" });
+      }
+    };
+    window.addEventListener("popstate", onPopState);
 
     let disposed = false;
     let unlistenProgress: (() => void) | undefined;
@@ -140,8 +171,17 @@ export function App() {
           activeScanId: null,
           scanProgress: null,
           currentResult: result,
+          snapshotResult: result,
           selectedForDeletion: {},
+          activePage: "snapshot",
         });
+        if (typeof window !== "undefined") {
+          window.history.pushState(
+            { page: "snapshot", scanId: result.summary.scanId },
+            "",
+            `/snapshot?scanId=${encodeURIComponent(result.summary.scanId)}`
+          );
+        }
         void refreshDrives();
         void refreshHistory();
         void refreshTempCandidates();
@@ -168,6 +208,7 @@ export function App() {
 
     return () => {
       disposed = true;
+      window.removeEventListener("popstate", onPopState);
       unlistenProgress?.();
       unlistenComplete?.();
       unlistenFailed?.();
@@ -194,6 +235,8 @@ export function App() {
         return <CleanupCenterPage />;
       case "scan-history":
         return <ScanHistoryPage />;
+      case "snapshot":
+        return <SnapshotPage />;
       case "profile":
         return <ProfilePage />;
       case "settings":
@@ -268,6 +311,11 @@ export function App() {
               {scanError && (
                 <div className="rounded-lg border border-border bg-bg-secondary px-4 py-3 text-xs text-text-primary">
                   Scan error: {scanError}
+                </div>
+              )}
+              {folderNotice && (
+                <div className="rounded-xl border border-[#4285F4]/35 bg-bg-card px-4 py-2.5 text-xs text-text-primary shadow-sm">
+                  {folderNotice}
                 </div>
               )}
               <DeletionResultBanner />

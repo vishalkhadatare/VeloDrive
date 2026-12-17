@@ -8,6 +8,7 @@ export type NavPage =
   | "storage-analyzer"
   | "cleanup-center"
   | "scan-history"
+  | "snapshot"
   | "settings"
   | "profile";
 

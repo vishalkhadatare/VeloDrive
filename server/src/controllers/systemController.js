@@ -168,10 +168,16 @@ export function revealInExplorerHandler(req, res) {
   if (!filePath || !path.isAbsolute(filePath) || filePath.includes("..")) {
     throw new AppError("Valid absolute path is required.", 400);
   }
-  const resolved = path.resolve(filePath);
+  let resolved = path.win32.normalize(path.resolve(filePath));
   if (!fs.existsSync(resolved)) {
-    throw new AppError("Target path does not exist.", 404);
+    const parent = path.dirname(resolved);
+    if (parent && fs.existsSync(parent)) {
+      resolved = path.win32.normalize(parent);
+    } else {
+      throw new AppError("Target path does not exist.", 404);
+    }
   }
+
   if (process.platform === "win32") {
     const isDir = fs.lstatSync(resolved).isDirectory();
     if (isDir) {
@@ -188,7 +194,7 @@ export function revealInExplorerHandler(req, res) {
       }).unref();
     }
   }
-  res.json({ ok: true });
+  res.json({ ok: true, openedPath: resolved });
 }
 
 export function openFileHandler(req, res) {

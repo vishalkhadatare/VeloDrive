@@ -276,12 +276,11 @@ export const api = {
 
   pickFolder: () => openServerFolderPicker(),
 
-  revealInExplorer: async (filePath: string) => {
-    await requestJson("/files/reveal", {
+  revealInExplorer: async (filePath: string) =>
+    requestJson<{ ok: boolean; openedPath?: string }>("/files/reveal", {
       method: "POST",
       body: JSON.stringify({ path: filePath }),
-    });
-  },
+    }),
 
   openFile: async (filePath: string) => {
     await requestJson("/files/open", {

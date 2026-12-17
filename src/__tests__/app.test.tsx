@@ -125,5 +125,45 @@ describe("StorageX store selection", () => {
     expect(useStorageStore.getState().user).toBeNull();
     expect(useStorageStore.getState().authModalOpen).toBe(true);
   });
+
+  it("loads snapshot onto dedicated snapshot route cleanly", async () => {
+    vi.spyOn(api, "getScanResultById").mockResolvedValue({
+      summary: {
+        scanId: "snap-1",
+        mode: "quick",
+        startedAt: 1,
+        finishedAt: 2,
+        durationMs: 120,
+        targets: ["C:\\"],
+        filesScanned: 42,
+        foldersScanned: 5,
+        totalBytesAnalyzed: 4096,
+        duplicateGroupsCount: 1,
+        duplicateFilesCount: 1,
+        duplicateRecoverableBytes: 1024,
+        largeFilesCount: 0,
+        oldFilesCount: 0,
+        tempFilesCount: 0,
+        tempBytes: 0,
+        potentiallyRecoverableBytes: 1024,
+        permissionErrorsCount: 0,
+        skippedFilesCount: 0,
+        status: "completed",
+      },
+      categories: [],
+      largestFolders: [],
+      duplicateGroups: [],
+      largeFiles: [],
+      oldFiles: [],
+      tempCandidates: [],
+      errors: [],
+    });
+
+    const store = useStorageStore.getState();
+    await store.loadScanById("snap-1");
+    const st = useStorageStore.getState();
+    expect(st.activePage).toBe("snapshot");
+    expect(st.snapshotResult?.summary.scanId).toBe("snap-1");
+  });
 });
 

@@ -68,6 +68,7 @@ interface StorageState {
   scanProgress: ScanProgressEvent | null;
   scanError: string | null;
   currentResult: ScanResultPayload | null;
+  snapshotResult: ScanResultPayload | null;
   scanHistory: ScanSummary[];
   cleanupHistory: CleanupHistoryRecord[];
   tempCandidates: TempCandidate[];
@@ -79,9 +80,11 @@ interface StorageState {
   deleting: boolean;
   targetLocationPath: string | null;
   highlightedFilePath: string | null;
+  folderNotice: string | null;
 
   setActivePage: (page: NavPage) => void;
   navigateToFileLocation: (filePath: string) => void;
+  openFolderOnLaptop: (filePath: string) => Promise<void>;
   clearTargetLocation: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setAboutOpen: (open: boolean) => void;
@@ -257,6 +260,7 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   scanProgress: null,
   scanError: null,
   currentResult: null,
+  snapshotResult: null,
   scanHistory: [],
   cleanupHistory: [],
   tempCandidates: [],
@@ -274,8 +278,46 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   deleting: false,
   targetLocationPath: null,
   highlightedFilePath: null,
+  folderNotice: null,
 
-  setActivePage: (page) => set({ activePage: page }),
+  setActivePage: (page) => {
+    set({ activePage: page });
+    if (typeof window !== "undefined") {
+      const scanId = get().snapshotResult?.summary.scanId;
+      const nextUrl =
+        page === "snapshot"
+          ? scanId
+            ? `/snapshot?scanId=${encodeURIComponent(scanId)}`
+            : "/snapshot"
+          : "/";
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.pushState({ page, scanId }, "", nextUrl);
+      }
+    }
+  },
+  openFolderOnLaptop: async (filePath) => {
+    try {
+      const res = await api.revealInExplorer(filePath);
+      set({
+        folderNotice: `Opened location: ${res.openedPath || filePath}`,
+      });
+      setTimeout(() => {
+        set((s) =>
+          s.folderNotice?.includes(res.openedPath || filePath)
+            ? { folderNotice: null }
+            : s
+        );
+      }, 4000);
+    } catch (err) {
+      set({
+        folderNotice:
+          err instanceof Error
+            ? `Unable to open folder: ${err.message}`
+            : "Unable to open folder location",
+      });
+      setTimeout(() => set({ folderNotice: null }), 4000);
+    }
+  },
   navigateToFileLocation: (filePath) => {
     const cleaned = filePath.replace(/[/\\]+$/, "");
     const lastSep = Math.max(cleaned.lastIndexOf("\\"), cleaned.lastIndexOf("/"));
@@ -288,7 +330,7 @@ export const useStorageStore = create<StorageState>((set, get) => ({
       targetLocationPath: parentDir,
       highlightedFilePath: filePath,
     });
-    void api.revealInExplorer(filePath).catch(() => {});
+    void get().openFolderOnLaptop(filePath);
   },
   clearTargetLocation: () =>
     set({ targetLocationPath: null, highlightedFilePath: null }),
@@ -575,7 +617,19 @@ export const useStorageStore = create<StorageState>((set, get) => ({
   loadScanById: async (scanId) => {
     const res = await api.getScanResultById(scanId);
     if (res) {
-      set({ currentResult: res, selectedForDeletion: {} });
+      set({
+        snapshotResult: res,
+        currentResult: res,
+        selectedForDeletion: {},
+        activePage: "snapshot",
+      });
+      if (typeof window !== "undefined") {
+        window.history.pushState(
+          { page: "snapshot", scanId },
+          "",
+          `/snapshot?scanId=${encodeURIComponent(scanId)}`
+        );
+      }
     }
   },
 
@@ -641,10 +695,11 @@ export const useStorageStore = create<StorageState>((set, get) => ({
       const nextSel = { ...get().selectedForDeletion };
       for (const p of deletedSet) delete nextSel[p];
 
-      const cur = get().currentResult;
-      let nextResult = cur;
-      if (cur && deletedSet.size > 0) {
-        const nextDuplicates = cur.duplicateGroups
+      const prunePayload = (
+        payload: ScanResultPayload | null
+      ): ScanResultPayload | null => {
+        if (!payload || deletedSet.size === 0) return payload;
+        const nextDuplicates = payload.duplicateGroups
           .map((g) => {
             const remaining = g.files.filter((f) => !deletedSet.has(f.path));
             return {
@@ -657,9 +712,9 @@ export const useStorageStore = create<StorageState>((set, get) => ({
           })
           .filter((g) => g.files.length > 1);
 
-        const nextLarge = cur.largeFiles.filter((f) => !deletedSet.has(f.path));
-        const nextOld = cur.oldFiles.filter((f) => !deletedSet.has(f.path));
-        const nextTemp = cur.tempCandidates.filter((t) => !deletedSet.has(t.path));
+        const nextLarge = payload.largeFiles.filter((f) => !deletedSet.has(f.path));
+        const nextOld = payload.oldFiles.filter((f) => !deletedSet.has(f.path));
+        const nextTemp = payload.tempCandidates.filter((t) => !deletedSet.has(t.path));
         const nextDupFilesCount = nextDuplicates.reduce(
           (acc, g) => acc + Math.max(0, g.files.length - 1),
           0
@@ -670,10 +725,10 @@ export const useStorageStore = create<StorageState>((set, get) => ({
         );
         const nextTempBytes = nextTemp.reduce((acc, t) => acc + t.sizeBytes, 0);
 
-        nextResult = {
-          ...cur,
+        return {
+          ...payload,
           summary: {
-            ...cur.summary,
+            ...payload.summary,
             duplicateGroupsCount: nextDuplicates.length,
             duplicateFilesCount: nextDupFilesCount,
             duplicateRecoverableBytes: nextDupBytes,
@@ -688,13 +743,17 @@ export const useStorageStore = create<StorageState>((set, get) => ({
           oldFiles: nextOld,
           tempCandidates: nextTemp,
         };
-      }
+      };
+
+      const nextResult = prunePayload(get().currentResult);
+      const nextSnapshot = prunePayload(get().snapshotResult);
 
       set({
         deleting: false,
         lastDeletionResult: result,
         selectedForDeletion: nextSel,
         currentResult: nextResult,
+        snapshotResult: nextSnapshot,
         deletionModal: { ...get().deletionModal, open: false },
       });
 

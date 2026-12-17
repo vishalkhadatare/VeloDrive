@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  BarChart3,
   Clock,
   Copy,
   FileBarChart2,
@@ -39,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "storage-analyzer", label: "Storage Analyzer", icon: FolderTree },
   { id: "cleanup-center", label: "Cleanup Center", icon: Trash2 },
   { id: "scan-history", label: "Scan History", icon: History },
+  { id: "snapshot", label: "Scan Snapshot", icon: BarChart3 },
   { id: "profile", label: "Profile", icon: User },
   { id: "settings", label: "Settings", icon: Settings },
 ];

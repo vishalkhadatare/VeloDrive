@@ -1,8 +1,7 @@
-import { Copy, Pause, Play, RotateCw, Sparkles, Square, Trash2, Zap } from "lucide-react";
+import { BarChart3, Pause, Play, Sparkles, Square, Zap } from "lucide-react";
 import { useStorageStore } from "@/store/useStorageStore";
-import { formatBytes, formatDuration, formatNumber } from "@/lib/utils";
+import { formatBytes, formatNumber } from "@/lib/utils";
 import { pauseScanNow, resumeScanNow, stopScanNow } from "@/lib/scanActions";
-import { getSafeDuplicateSummary } from "@/lib/duplicateSafety";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -11,7 +10,6 @@ interface CircularScanRingProps {
   compact?: boolean;
 }
 
-const WARNING_THRESHOLD_BYTES = 250 * 1024 * 1024;
 const TICK_COUNT = 48;
 const TICKS = Array.from({ length: TICK_COUNT }, (_, i) => i);
 
@@ -19,11 +17,10 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
   const {
     activeScanId,
     scanProgress,
-    currentResult,
+    snapshotResult,
     drives,
     requestQuickScanPermission,
     setActivePage,
-    openDeletionModal,
   } = useStorageStore();
 
   const isScanning =
@@ -32,43 +29,12 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
     (scanProgress.status === "running" || scanProgress.status === "paused");
 
   const isPaused = scanProgress?.status === "paused";
-  const hasCompleted = !isScanning && Boolean(currentResult?.summary);
-  const summary = currentResult?.summary;
-  const safeDupSummary = getSafeDuplicateSummary(currentResult?.duplicateGroups);
-
-  const hasWarningClutter =
-    hasCompleted &&
-    summary != null &&
-    (summary.potentiallyRecoverableBytes >= WARNING_THRESHOLD_BYTES ||
-      summary.permissionErrorsCount > 0);
-
-  const mood: "scanning" | "warning" | "healthy" = isScanning
-    ? "scanning"
-    : hasCompleted
-      ? hasWarningClutter
-        ? "warning"
-        : "healthy"
-      : "scanning";
-
-  const shellClass =
-    mood === "healthy"
-      ? "aurora-shell-healthy"
-      : mood === "warning"
-        ? "aurora-shell-warning"
-        : "aurora-shell-scanning";
-
-  const haloClass =
-    mood === "healthy"
-      ? "vd-halo-healthy"
-      : mood === "warning"
-        ? "vd-halo-warning"
-        : "vd-halo-scanning";
+  const shellClass = "aurora-shell-scanning";
+  const haloClass = "vd-halo-scanning";
 
   const percent = isScanning
-    ? Math.max(0, Math.min(100, Math.round(scanProgress?.progressPercent ?? 0)))
-    : hasCompleted
-      ? 100
-      : 0;
+    ? Math.max(0, Math.min(99, Math.round(scanProgress?.progressPercent ?? 0)))
+    : 0;
 
   // Razor-sharp 10px progress gauge with subtle inner radial ticks
   const size = compact ? 196 : 216;
@@ -172,7 +138,7 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                   />
 
                   {/* Subtle Ready 4-Color Idle Track Accent */}
-                  {!isScanning && !hasCompleted && (
+                  {!isScanning && (
                     <circle
                       cx={center}
                       cy={center}
@@ -204,7 +170,7 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                   />
                 </svg>
 
-                {/* Inside-circle readout */}
+                {/* Inside-circle readout: shows percentage only during active scan; always idle Ready otherwise */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-7">
                   {isScanning ? (
                     <>
@@ -219,18 +185,6 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                         className="mt-2 max-w-[144px] truncate rounded-full border border-border bg-bg-secondary px-2.5 py-0.5 font-mono text-[10px] text-text-muted"
                       >
                         {activeFileName}
-                      </span>
-                    </>
-                  ) : hasCompleted ? (
-                    <>
-                      <span className="text-[44px] leading-none font-semibold tracking-tight tabular-nums text-text-primary">
-                        100%
-                      </span>
-                      <span className="mt-2 text-[11px] font-medium text-text-secondary">
-                        Scan Complete
-                      </span>
-                      <span className="mt-1 text-[11px] tabular-nums text-text-muted">
-                        {formatNumber(summary?.filesScanned ?? 0)} files
                       </span>
                     </>
                   ) : (
@@ -298,56 +252,6 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                 </div>
               </div>
             </div>
-          ) : summary ? (
-            <div className="w-full max-w-2xl space-y-4">
-              <div>
-                <h2 className="text-xl font-semibold tracking-tight tabular-nums text-text-primary">
-                  {formatBytes(summary.potentiallyRecoverableBytes)} Potentially Recoverable
-                </h2>
-                <p className="mt-1 text-xs tabular-nums text-text-secondary">
-                  Scanned {formatNumber(summary.filesScanned)} files (
-                  {formatBytes(summary.totalBytesAnalyzed)}) in{" "}
-                  {formatDuration(summary.durationMs)}
-                </p>
-              </div>
-
-              {/* Hoverable Filter Chips with Subtle Category Dots */}
-              <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setActivePage("duplicates")}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-secondary/80 px-3.5 py-1.5 font-medium tabular-nums text-text-primary hover:bg-bg-hover hover:-translate-y-[1px] transition-all"
-                  title="Excludes Windows system files & hardware drivers"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#4285F4]" />
-                  <span>{formatNumber(safeDupSummary.surplusCount)} Safe Duplicates</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActivePage("large-files")}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-secondary/80 px-3.5 py-1.5 font-medium tabular-nums text-text-primary hover:bg-bg-hover hover:-translate-y-[1px] transition-all"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#FBBC05]" />
-                  <span>{formatNumber(summary.largeFilesCount)} Large Files</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActivePage("old-files")}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-secondary/80 px-3.5 py-1.5 font-medium tabular-nums text-text-primary hover:bg-bg-hover hover:-translate-y-[1px] transition-all"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#EA4335]" />
-                  <span>{formatNumber(summary.oldFilesCount)} Old Files</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActivePage("cleanup-center")}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-secondary/80 px-3.5 py-1.5 font-medium tabular-nums text-text-primary hover:bg-bg-hover hover:-translate-y-[1px] transition-all"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#34A853]" />
-                  <span>{formatNumber(summary.tempFilesCount)} Temp Files</span>
-                </button>
-              </div>
-            </div>
           ) : (
             <p className="max-w-md text-xs text-text-secondary">
               Scans{" "}
@@ -358,7 +262,7 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
             </p>
           )}
 
-          {/* Action Buttons: Clean Now elevated to Primary CTA over secondary Scan Again */}
+          {/* Action Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             {isScanning ? (
               <>
@@ -390,65 +294,29 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                   Stop
                 </Button>
               </>
-            ) : summary ? (
+            ) : (
               <>
-                {summary.potentiallyRecoverableBytes > 0 && (
-                  <Button
-                    type="button"
-                    size="lg"
-                    className="vd-clean-btn"
-                    onClick={() => setActivePage("cleanup-center")}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Clean Now
-                  </Button>
-                )}
                 <Button
                   type="button"
                   size="lg"
-                  variant="outline"
-                  onClick={() => setActivePage("duplicates")}
+                  variant="primary"
+                  onClick={() => requestQuickScanPermission(targets)}
                 >
-                  <Copy className="h-4 w-4" />
-                  Show Duplicate Files ({formatNumber(safeDupSummary.surplusCount)})
+                  <Zap className="h-4 w-4" />
+                  Start Quick Scan
                 </Button>
-                {safeDupSummary.surplusCount > 0 && (
+                {snapshotResult && (
                   <Button
                     type="button"
                     size="lg"
                     variant="outline"
-                    onClick={() =>
-                      openDeletionModal(
-                        safeDupSummary.surplusFiles.map((f) => f.path),
-                        safeDupSummary.totalRecoverableBytes,
-                        "duplicate-finder"
-                      )
-                    }
+                    onClick={() => setActivePage("snapshot")}
                   >
-                    <Trash2 className="h-4 w-4" />
-                    Delete All Duplicates ({formatBytes(safeDupSummary.totalRecoverableBytes)})
+                    <BarChart3 className="h-4 w-4" />
+                    Open Snapshot Report
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  size="lg"
-                  variant={summary.potentiallyRecoverableBytes > 0 ? "outline" : "primary"}
-                  onClick={() => requestQuickScanPermission(targets)}
-                >
-                  <RotateCw className="h-4 w-4" />
-                  Scan Again
-                </Button>
               </>
-            ) : (
-              <Button
-                type="button"
-                size="lg"
-                variant="primary"
-                onClick={() => requestQuickScanPermission(targets)}
-              >
-                <Zap className="h-4 w-4" />
-                Start Quick Scan
-              </Button>
             )}
           </div>
         </div>
