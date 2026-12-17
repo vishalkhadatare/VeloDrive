@@ -92,7 +92,6 @@ export function App() {
     refreshTempCandidates,
     scanError,
     activeScanId,
-    drives,
     onboardingOpen,
     pendingScanRequest,
     deletionModal,
@@ -251,43 +250,6 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              {/* Upgraded Drive Capacity & Live Status Pill */}
-              <div className="aurora-border-pill rounded-full p-[1px]">
-                <div className="inline-flex items-center gap-3 rounded-full bg-bg-card px-3.5 py-1.5 text-[11px] font-medium text-text-primary shadow-sm">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full aurora-4color ${
-                      activeScanId ? "animate-pulse" : ""
-                    }`}
-                  />
-                  {activeScanId ? (
-                    <span>Scanning Drives Live</span>
-                  ) : drives.length > 0 ? (
-                    <div className="flex items-center gap-3">
-                      {drives.slice(0, 3).map((d) => (
-                        <div
-                          key={d.mountPoint}
-                          className="flex items-center gap-1.5"
-                          title={`${d.mountPoint} · ${Math.round(d.usagePercent)}% used`}
-                        >
-                          <span className="font-mono text-[11px] font-semibold text-text-primary">
-                            {d.mountPoint.replace("\\", "")}
-                          </span>
-                          <span className="h-1.5 w-8 overflow-hidden rounded-full bg-bg-secondary border border-border">
-                            <span
-                              className="block h-full rounded-full aurora-4color"
-                              style={{ width: `${Math.min(100, Math.round(d.usagePercent))}%` }}
-                            />
-                          </span>
-                        </div>
-                      ))}
-                      <span className="text-text-muted hidden sm:inline">· Ready</span>
-                    </div>
-                  ) : (
-                    <span>Local Volumes · Ready</span>
-                  )}
-                </div>
-              </div>
-
               {user && (
                 <button
                   type="button"
