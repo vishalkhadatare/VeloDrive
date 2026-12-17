@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, FolderPlus, HardDrive, Trash2, Zap } from "lucide-react";
+import { AlertCircle, CheckCircle2, FolderPlus, HardDrive, Trash2 } from "lucide-react";
 import { useStorageStore } from "@/store/useStorageStore";
 import { api } from "@/lib/tauri";
 import { getSafeDuplicateSummary } from "@/lib/duplicateSafety";
@@ -14,8 +14,6 @@ export function QuickScanPage() {
     drives,
     defaultLocations,
     settingsLoaded,
-    activeScanId,
-    requestQuickScanPermission,
     currentResult,
     setActivePage,
     openDeletionModal,
@@ -56,37 +54,25 @@ export function QuickScanPage() {
   const driveStats = currentResult?.driveStats ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-text-primary">
-            Quick Scan
-          </h1>
-          <p className="mt-1 text-xs text-text-secondary">
-            Fast scan of all selected drives (C:\ and D:\), temporary clutter, large files, and duplicates.
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="primary"
-          disabled={Boolean(activeScanId) || selectedTargets.length === 0}
-          onClick={() => requestQuickScanPermission(selectedTargets)}
-        >
-          <Zap className="h-4 w-4" />
-          Start Quick Scan
-        </Button>
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight text-text-primary">
+          Quick Scan
+        </h1>
+        <p className="mt-0.5 text-xs text-text-secondary">
+          Scan accessible drives for duplicates, large files, and temporary clutter.
+        </p>
       </div>
 
       {/* Centered Circular Progress Ring */}
       <CircularScanRing targets={selectedTargets} />
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
-            <CardTitle>Target Drives &amp; Locations</CardTitle>
-            <CardDescription>
-              Both C:\ and D:\ local drives are selected by default. Access permission will be requested before scanning.
+            <CardTitle className="text-sm">Target Drives</CardTitle>
+            <CardDescription className="text-xs">
+              Select local drives or custom folders to include in the scan.
             </CardDescription>
           </div>
           <Button size="sm" variant="outline" onClick={() => void handleAddFolder()}>
@@ -97,8 +83,8 @@ export function QuickScanPage() {
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {!settingsLoaded && allTargets.length === 0 && (
             <>
-              <div className="h-[60px] animate-pulse rounded-2xl border border-border bg-bg-secondary/70" />
-              <div className="h-[60px] animate-pulse rounded-2xl border border-border bg-bg-secondary/70" />
+              <div className="h-[68px] animate-pulse rounded-2xl border border-border bg-bg-secondary/70" />
+              <div className="h-[68px] animate-pulse rounded-2xl border border-border bg-bg-secondary/70" />
             </>
           )}
           {allTargets.map((loc) => {
@@ -107,13 +93,14 @@ export function QuickScanPage() {
             const matchedStat = driveStats.find(
               (s) => s.drive.toLowerCase() === loc.toLowerCase()
             );
+            const isDriveRoot = /^[A-Za-z]:\\?$/.test(loc) || loc === "/";
             return (
               <div
                 key={loc}
                 className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors ${
                   checked
-                    ? "border-text-primary/60 bg-bg-hover/60"
-                    : "border-border bg-bg-secondary"
+                    ? "border-text-primary/40 bg-bg-hover/40"
+                    : "border-border bg-bg-secondary/60"
                 }`}
               >
                 <label className="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
@@ -122,29 +109,47 @@ export function QuickScanPage() {
                     disabled={matchedDrive ? !matchedDrive.accessible : false}
                     onCheckedChange={() => toggleTarget(loc)}
                   />
-                  {matchedDrive && (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-bg-card">
-                      <HardDrive className="h-4 w-4 text-text-primary" />
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-bg-card">
+                    <HardDrive className="h-4 w-4 text-text-primary stroke-[1.75]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-mono text-xs font-semibold text-text-primary">
+                        {loc}
+                        {matchedDrive?.name ? ` (${matchedDrive.name})` : ""}
+                      </span>
+                      {matchedDrive && (
+                        <span className="shrink-0 text-[11px] font-medium tabular-nums text-text-muted">
+                          {Math.round(matchedDrive.usagePercent)}%
+                        </span>
+                      )}
                     </div>
-                  )}
-                  <div className="min-w-0">
-                    <span className="truncate font-mono text-xs font-medium text-text-primary block">
-                      {loc}
-                      {matchedDrive?.name ? ` (${matchedDrive.name})` : ""}
-                    </span>
-                    {matchedDrive && (
+                    {matchedDrive ? (
+                      <>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-secondary border border-border/60">
+                          <div
+                            className="h-full rounded-full aurora-4color"
+                            style={{
+                              width: `${Math.min(100, Math.round(matchedDrive.usagePercent))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="mt-1 text-[11px] tabular-nums text-text-muted block">
+                          {formatBytes(matchedDrive.availableBytes)} free of{" "}
+                          {formatBytes(matchedDrive.totalBytes)}
+                          {matchedStat
+                            ? ` · ${formatNumber(matchedStat.filesScanned)} files`
+                            : ""}
+                        </span>
+                      </>
+                    ) : (
                       <span className="text-[11px] text-text-muted block">
-                        {formatBytes(matchedDrive.usedBytes)} used ·{" "}
-                        {formatBytes(matchedDrive.availableBytes)} free of{" "}
-                        {formatBytes(matchedDrive.totalBytes)}
-                        {matchedStat
-                          ? ` · ${formatNumber(matchedStat.filesScanned)} files scanned`
-                          : ""}
+                        Local volume
                       </span>
                     )}
                   </div>
                 </label>
-                {!driveMounts.includes(loc) && !defaultLocations.includes(loc) && (
+                {!isDriveRoot && !driveMounts.includes(loc) && !defaultLocations.includes(loc) && (
                   <button
                     type="button"
                     onClick={() =>

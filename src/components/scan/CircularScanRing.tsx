@@ -71,8 +71,8 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
       : 0;
 
   // Razor-sharp 10px progress gauge with subtle inner radial ticks
-  const size = compact ? 208 : 244;
-  const strokeWidth = 10;
+  const size = compact ? 196 : 216;
+  const strokeWidth = 9;
   const radius = (size - strokeWidth) / 2;
   const center = size / 2;
   const circumference = 2 * Math.PI * radius;
@@ -92,8 +92,8 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
 
   return (
     <div className={`${shellClass} rounded-3xl p-[1px] transition-all duration-500`}>
-      <Card className="rounded-[23px] border-0 bg-bg-card px-6 py-8 sm:px-8">
-        <div className="flex flex-col items-center justify-center text-center space-y-5">
+      <Card className="rounded-[23px] border-0 bg-bg-card px-6 py-6 sm:px-8">
+        <div className="flex flex-col items-center justify-center text-center space-y-4">
           {/* Precision 10px Multi-Color Shifting SVG Ring + Ambient Halo */}
           <div className="relative flex items-center justify-center">
             <div
@@ -171,7 +171,23 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                     strokeWidth={strokeWidth}
                   />
 
-                  {/* Active 10px 4-Color Progress Ring */}
+                  {/* Subtle Ready 4-Color Idle Track Accent */}
+                  {!isScanning && !hasCompleted && (
+                    <circle
+                      cx={center}
+                      cy={center}
+                      r={radius}
+                      fill="none"
+                      stroke={`url(#${gradId})`}
+                      strokeWidth={strokeWidth}
+                      strokeOpacity={0.32}
+                      strokeLinecap="round"
+                      strokeDasharray={`${circumference * 0.72} ${circumference * 0.28}`}
+                      transform={`rotate(-135 ${center} ${center})`}
+                    />
+                  )}
+
+                  {/* Active 4-Color Progress Ring */}
                   <circle
                     cx={center}
                     cy={center}
@@ -219,14 +235,14 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
                     </>
                   ) : (
                     <>
-                      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#0F172A] text-white shadow-sm">
+                      <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-bg-secondary/90 shadow-sm">
                         <Sparkles className="h-4 w-4 text-[#4285F4]" />
                       </div>
-                      <span className="text-lg font-semibold tracking-tight text-text-primary">
+                      <span className="text-xl font-semibold tracking-tight text-text-primary">
                         Ready
                       </span>
-                      <span className="mt-0.5 text-[11px] text-text-muted">
-                        Quick Scan
+                      <span className="mt-0.5 text-[11px] font-medium text-text-muted">
+                        C: &amp; D: Volumes
                       </span>
                     </>
                   )}
@@ -333,18 +349,13 @@ export function CircularScanRing({ targets, compact = false }: CircularScanRingP
               </div>
             </div>
           ) : (
-            <div className="max-w-md space-y-1">
-              <h2 className="text-base font-semibold tracking-tight text-text-primary">
-                Fast PC Quick Scan
-              </h2>
-              <p className="text-xs text-text-secondary">
-                Quickly inspects{" "}
-                {drives.length > 0
-                  ? drives.map((d) => d.mountPoint.replace("\\", "")).join(" & ")
-                  : "your PC drives"}{" "}
-                for duplicates, oversized files, and safe temporary clutter.
-              </p>
-            </div>
+            <p className="max-w-md text-xs text-text-secondary">
+              Scans{" "}
+              {drives.length > 0
+                ? drives.map((d) => d.mountPoint.replace("\\", "")).join(" & ")
+                : "your PC drives"}{" "}
+              for duplicates, large files, and safe temporary clutter.
+            </p>
           )}
 
           {/* Action Buttons: Clean Now elevated to Primary CTA over secondary Scan Again */}

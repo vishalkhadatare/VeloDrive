@@ -300,8 +300,15 @@ export const useStorageStore = create<StorageState>((set, get) => ({
     if (initInFlight) return initInFlight;
     initInFlight = (async () => {
       try {
-        // Single fast bootstrap request (< 15ms) — always start in fresh idle scan state on reload
-        const { settings, drives, defaultLocations, user } = await api.getBootstrap();
+        // Single fast bootstrap request (< 15ms) with brief cold-start retry so drives never stay empty
+        let boot;
+        try {
+          boot = await api.getBootstrap();
+        } catch {
+          await new Promise((r) => setTimeout(r, 700));
+          boot = await api.getBootstrap();
+        }
+        const { settings, drives, defaultLocations, user } = boot;
 
         if (!user) {
           api.signOut();
